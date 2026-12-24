@@ -3,30 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Night Forest 3D POV</title>
+<title>Night Drive 3D — Wet Asphalt</title>
 <style>
   * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
-  html, body { width:100%; height:100%; overflow:hidden; background:#05070a; color:#ece7dc; font-family:system-ui,sans-serif; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#040609; color:#ece7dc; font-family:system-ui,sans-serif; }
+  #rain { position:fixed; inset:0; z-index:8; pointer-events:none; opacity:.45; }
+  #vignette {
+    position:fixed; inset:0; z-index:10; pointer-events:none;
+    background:
+      radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(0,0,0,.72) 100%),
+      linear-gradient(to top, rgba(4,6,9,.92) 0%, rgba(4,6,9,.55) 18%, transparent 34%);
+  }
+  #cockpit {
+    position:fixed; left:0; right:0; bottom:-10px; height:23vh; min-height:125px; z-index:14; pointer-events:none;
+    display:flex; justify-content:center; align-items:flex-end;
+  }
+  .dash {
+    width:min(960px, 100vw); height:100%;
+    background:linear-gradient(180deg, rgba(16,20,26,.96) 0%, rgba(7,9,13,.99) 100%);
+    border-top:2px solid rgba(255,145,70,.22);
+    border-radius:38% 38% 0 0 / 28px 28px 0 0;
+    box-shadow:0 -18px 50px rgba(0,0,0,.95), inset 0 8px 24px rgba(255,120,40,.08);
+    display:flex; align-items:center; justify-content:space-around; padding:12px 24px 26px;
+  }
+  .dial {
+    width:84px; height:84px; border-radius:50%;
+    border:2px solid rgba(236,231,220,.22);
+    background:radial-gradient(circle, rgba(255,122,26,.14), rgba(6,8,12,.95) 72%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 0 18px rgba(255,122,26,.12);
+  }
+  .dial b { font-size:18px; color:#ff9442; line-height:1; }
+  .dial span { font-size:10px; opacity:.75; margin-top:3px; }
   #hud { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
-  .pill { background:rgba(8,11,16,.78); border:1px solid rgba(236,231,220,.25); border-radius:8px; padding:5px 9px; font-size:12px; font-weight:800; }
-  .amber { color:#ff7a1a; border-color:rgba(255,122,26,.65); }
-  .cyan { color:#2da8ff; border-color:rgba(45,168,255,.65); }
-  #controls { position:fixed; bottom:14px; left:14px; right:14px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; }
+  .pill { background:rgba(7,10,15,.72); border:1px solid rgba(236,231,220,.2); border-radius:8px; padding:4px 8px; font-size:12px; font-weight:700; backdrop-filter:blur(6px); }
+  #controls { position:fixed; bottom:12px; left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; }
   .row { display:flex; gap:10px; }
-  button.ctrl { min-width:66px; height:62px; border-radius:16px; background:rgba(8,11,16,.84); border:2px solid rgba(236,231,220,.35); color:#ece7dc; font-size:16px; font-weight:900; touch-action:none; cursor:pointer; }
-  button.ctrl.on { transform:scale(.94); background:rgba(45,168,255,.28); border-color:#2da8ff; }
-  #gas { border-color:#2da8ff; color:#2da8ff; width:86px; }
-  #brake { border-color:#ff7a1a; color:#ff7a1a; width:82px; }
-  #gearBtn { width:64px; font-size:13px; }
-  #start { position:fixed; inset:0; z-index:40; background:rgba(5,7,10,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:20px; }
-  #go { background:#ff7a1a; color:#05070a; border:none; border-radius:12px; padding:14px 32px; font-size:16px; font-weight:900; cursor:pointer; }
+  button.ctrl { min-width:62px; height:58px; border-radius:14px; background:rgba(8,11,16,.78); border:1.5px solid rgba(236,231,220,.32); color:#ece7dc; font-size:15px; font-weight:800; touch-action:none; cursor:pointer; }
+  button.ctrl.on { background:rgba(255,122,26,.28); border-color:#ff9442; transform:scale(.95); }
+  #gas { width:80px; border-color:#58b4ff; color:#8fd0ff; }
+  #brake { width:78px; border-color:#ff5247; color:#ff8a82; }
+  #start { position:fixed; inset:0; z-index:40; background:rgba(4,6,9,.94); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  #go { background:#ff7a1a; color:#06080c; border:none; border-radius:12px; padding:14px 32px; font-size:16px; font-weight:900; cursor:pointer; }
 </style>
 </head>
 <body>
+<canvas id="rain"></canvas>
+<div id="vignette"></div>
 <div id="hud">
-  <div class="pill amber" id="p-spd">0 км/год · G1 · 900 rpm</div>
-  <div class="pill cyan" id="p-pos">Смуга 0.00 · 0.00 км</div>
-  <div class="pill" id="p-hp">HP 100% · Гальмо 0м</div>
+  <div class="pill" id="h-info">0 км/год · G1 · 0.00 км</div>
+  <div class="pill" id="h-phys">Зчеплення 0.72 · Гальмо 0м · HP 100%</div>
+</div>
+<div id="cockpit">
+  <div class="dash">
+    <div class="dial"><b id="d-rpm">0.9</b><span>x1000 RPM</span></div>
+    <div class="dial"><b id="d-spd">0</b><span>KM/H</span></div>
+    <div class="dial"><b id="d-gear">N</b><span>GEAR</span></div>
+  </div>
 </div>
 <div id="controls">
   <div class="row">
@@ -40,79 +73,153 @@
   </div>
 </div>
 <div id="start">
-  <h1>NIGHT FOREST 3D POV</h1>
-  <p style="max-width:420px;font-size:14px;opacity:.85;">Справжній 3D-рушій: дорога в перспективі, ліс, світло фар, занос і гальмівний шлях.</p>
-  <button id="go">СТАРТ</button>
+  <h1>NIGHT DRIVE 3D</h1>
+  <p style="max-width:440px;font-size:14px;opacity:.85;">Мокрий асфальт з відблисками, відбійники, катафоти, дощ, звук двигуна та фізика зчеплення.</p>
+  <button id="go">ЗАВЕСТИ ДВИГУН</button>
 </div>
 <script type="module">
 import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
 
+function makeAsphaltTextures() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#181c22'; x.fillRect(0,0,512,512);
+  for (let i = 0; i < 18000; i++) {
+    const v = 18 + ((Math.random() * 28) | 0);
+    x.fillStyle = `rgb(${v},${v+2},${v+5})`;
+    x.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+  }
+  // Мокрі плями / колії
+  const g1 = x.createLinearGradient(0,0,512,0);
+  g1.addColorStop(0,'rgba(8,10,14,.55)'); g1.addColorStop(.28,'rgba(60,72,88,.18)');
+  g1.addColorStop(.5,'rgba(12,15,20,.45)'); g1.addColorStop(.72,'rgba(60,72,88,.18)');
+  g1.addColorStop(1,'rgba(8,10,14,.55)');
+  x.fillStyle = g1; x.fillRect(0,0,512,512);
+  // Крайові лінії
+  x.fillStyle = 'rgba(225,218,200,.72)';
+  x.fillRect(22,0,10,512); x.fillRect(480,0,10,512);
+
+  const r = document.createElement('canvas'); r.width = 512; r.height = 512;
+  const rx = r.getContext('2d');
+  rx.fillStyle = '#888'; rx.fillRect(0,0,512,512);
+  for (let i = 0; i < 24; i++) {
+    rx.fillStyle = i % 2 ? 'rgba(35,35,35,.32)' : 'rgba(190,190,190,.18)';
+    rx.beginPath();
+    rx.ellipse(Math.random()*512, Math.random()*512, 40+Math.random()*90, 12+Math.random()*28, 0, 0, Math.PI*2);
+    rx.fill();
+  }
+  const map = new THREE.CanvasTexture(c);
+  const rough = new THREE.CanvasTexture(r);
+  map.wrapS = map.wrapT = rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(1, 48); rough.repeat.set(1, 48);
+  return { map, rough };
+}
+
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x070a0f, 0.024);
+scene.background = new THREE.Color(0x04060a);
+scene.fog = new THREE.FogExp2(0x070b12, 0.022);
 
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 220);
-camera.position.set(0, 1.45, 0);
+const camera = new THREE.PerspectiveCamera(64, innerWidth/innerHeight, 0.1, 240);
+camera.position.set(0, 1.48, 0);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
 document.body.appendChild(renderer.domElement);
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  resizeRain();
 });
 
-scene.add(new THREE.AmbientLight(0x1b2432, 0.8));
-const beamL = new THREE.SpotLight(0xfff1d6, 18, 95, Math.PI / 5, 0.55, 1.4);
-const beamR = new THREE.SpotLight(0xfff1d6, 18, 95, Math.PI / 5, 0.55, 1.4);
-const targetObj = new THREE.Object3D();
-scene.add(targetObj);
-beamL.position.set(-0.65, 1.0, -0.4); beamL.target = targetObj;
-beamR.position.set(0.65, 1.0, -0.4);  beamR.target = targetObj;
-scene.add(beamL, beamR);
+scene.add(new THREE.HemisphereLight(0x28384d, 0x090b0f, 0.55));
+const targetObj = new THREE.Object3D(); scene.add(targetObj);
+const spotL = new THREE.SpotLight(0xfff0d2, 42, 120, Math.PI/5.2, 0.65, 1.5);
+const spotR = new THREE.SpotLight(0xfff0d2, 42, 120, Math.PI/5.2, 0.65, 1.5);
+spotL.position.set(-0.68, 0.95, -0.5); spotL.target = targetObj;
+spotR.position.set(0.68, 0.95, -0.5);  spotR.target = targetObj;
+scene.add(spotL, spotR);
 
-const SEG_COUNT = 180, SEG_LEN = 2.2, ROAD_W = 8.4;
+const SEG_COUNT = 190, SEG_LEN = 2.4, ROAD_W = 8.6;
+const { map, rough } = makeAsphaltTextures();
 const roadGeo = new THREE.PlaneGeometry(ROAD_W, SEG_COUNT * SEG_LEN, 1, SEG_COUNT);
-roadGeo.rotateX(-Math.PI / 2);
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.35, metalness: 0.25 });
+roadGeo.rotateX(-Math.PI/2);
+const roadMat = new THREE.MeshStandardMaterial({ map, roughnessMap:rough, roughness:0.32, metalness:0.45 });
 const roadMesh = new THREE.Mesh(roadGeo, roadMat);
 scene.add(roadMesh);
 
-const dashGeo = new THREE.BoxGeometry(0.18, 0.03, 1.2);
-const dashMat = new THREE.MeshBasicMaterial({ color: 0xe6e1d6 });
-const dashes = [];
-for (let i = 0; i < 45; i++) {
-  const m = new THREE.Mesh(dashGeo, dashMat);
-  scene.add(m); dashes.push(m);
-}
-
-const postGeo = new THREE.BoxGeometry(0.22, 1.1, 0.22);
-const postMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0x441800 });
-const posts = [];
-for (let i = 0; i < 40; i++) {
-  const l = new THREE.Mesh(postGeo, postMat);
-  const r = new THREE.Mesh(postGeo, postMat);
-  scene.add(l, r); posts.push([l, r]);
-}
-
-const trunkGeo = new THREE.CylinderGeometry(0.25, 0.42, 11, 6);
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x141918, roughness: 0.95 });
-const trees = [];
-for (let i = 0; i < 90; i++) {
-  const t = new THREE.Mesh(trunkGeo, trunkMat);
-  const side = i % 2 === 0 ? -1 : 1;
-  t.userData = { side, spread: 6.5 + (i % 7) * 2.4, zOff: i * 4.2 };
-  scene.add(t); trees.push(t);
-}
-
-const hazardMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(1.8, 1.2, 1.8),
-  new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0x550800 })
+// Осьова пунктирна розмітка
+const dashMesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(0.16, 0.025, 2.2),
+  new THREE.MeshBasicMaterial({ color:0xdad4c6 }),
+  50
 );
-hazardMesh.visible = false;
-scene.add(hazardMesh);
+scene.add(dashMesh);
+
+// Катафоти узбіччя
+const catMesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(0.14, 0.24, 0.14),
+  new THREE.MeshBasicMaterial({ color:0xff8b2b }),
+  96
+);
+scene.add(catMesh);
+
+// Відбійники
+const railGeo = new THREE.BoxGeometry(0.14, 0.42, SEG_LEN + 0.1);
+const railMat = new THREE.MeshStandardMaterial({ color:0x6b7480, metalness:0.8, roughness:0.35 });
+const railsL = [], railsR = [];
+for (let i = 0; i < SEG_COUNT; i++) {
+  const l = new THREE.Mesh(railGeo, railMat);
+  const r = new THREE.Mesh(railGeo, railMat);
+  scene.add(l, r); railsL.push(l); railsR.push(r);
+}
+
+// Дерева з кронами
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 12, 6);
+const trunkMat = new THREE.MeshStandardMaterial({ color:0x121514, roughness:0.95 });
+const crownGeo = new THREE.ConeGeometry(2.6, 8.5, 6);
+const crownMat = new THREE.MeshStandardMaterial({ color:0x0b1410, roughness:0.9 });
+const trees = [];
+for (let i = 0; i < 120; i++) {
+  const g = new THREE.Group();
+  const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 6;
+  const cr = new THREE.Mesh(crownGeo, crownMat); cr.position.y = 11.5;
+  g.add(tr, cr);
+  const side = i % 2 === 0 ? -1 : 1;
+  const s = 0.75 + (i % 5) * 0.16;
+  g.scale.set(s, s, s);
+  g.userData = { side, spread: 6.4 + (i % 8) * 2.2, zOff: i * 3.6 };
+  scene.add(g); trees.push(g);
+}
+
+// Звук двигуна (Web Audio)
+let ac, osc, gain;
+function initAudio() {
+  if (ac) return;
+  ac = new (AudioContext || webkitAudioContext)();
+  osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 55;
+  const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 280;
+  gain = ac.createGain(); gain.gain.value = 0.0001;
+  osc.connect(filter); filter.connect(gain); gain.connect(ac.destination);
+  osc.start();
+}
+
+// Дощ
+const rainCanvas = document.getElementById('rain');
+const rctx = rainCanvas.getContext('2d');
+let drops = [];
+function resizeRain() {
+  rainCanvas.width = innerWidth; rainCanvas.height = innerHeight;
+  drops = Array.from({ length: 140 }, () => ({
+    x: Math.random()*innerWidth, y: Math.random()*innerHeight,
+    len: 10+Math.random()*18, sp: 520+Math.random()*420
+  }));
+}
+resizeRain();
 
 const inp = { left:false, right:false, gas:false, brake:false };
 let manualGear = 0;
@@ -129,9 +236,10 @@ document.getElementById('gearBtn').onclick = () => {
   document.getElementById('gearBtn').textContent = manualGear === 0 ? 'AUTO' : `G${manualGear}`;
 };
 
-const st = { running:false, v:0, gear:1, rpm:900, lane:0, latV:0, steer:0, dist:0, hp:100, curve:0, targetCurve:0, tCurve:0, zScroll:0, hazZ:0, hazLane:0 };
-const G_MAX = [0, 14, 24, 34, 45, 58];
-const curveAt = d => Math.sin(d * 0.014) * 0.55 + Math.sin(d * 0.0053) * 0.35;
+const st = { running:false, v:0, gear:1, rpm:900, lane:0, latV:0, steer:0, dist:0, hp:100, grip:0.72 };
+const G_MAX = [0, 14, 24, 35, 46, 60];
+const curveAt = d => Math.sin(d * 0.011) * 0.65 + Math.cos(d * 0.0042) * 0.4;
+const dummy = new THREE.Object3D();
 
 let prev = performance.now();
 function tick(now) {
@@ -145,95 +253,111 @@ function tick(now) {
     } else st.gear = manualGear;
 
     const ratio = Math.min(1.2, st.v / Math.max(1, G_MAX[st.gear]));
-    st.rpm = Math.round(950 + (inp.gas ? 5300 : 1100) * Math.min(1, ratio));
+    st.rpm = Math.round(920 + (inp.gas ? 5400 : 1050) * Math.min(1, ratio));
 
-    const acc = inp.gas ? (14 - st.gear * 1.2) * (ratio > 1.05 ? 0.25 : 1) : 0;
-    const brk = inp.brake ? 22 : 0;
-    const drag = 0.0036 * st.v * st.v + 0.3 * st.v;
-    st.v = Math.max(0, Math.min(60, st.v + (acc - brk - drag) * dt));
+    const acc = inp.gas ? (13.5 - st.gear * 1.15) * (ratio > 1.05 ? 0.25 : 1) : 0;
+    const brk = inp.brake ? 23 * st.grip : 0;
+    const drag = 0.0034 * st.v * st.v + 0.28 * st.v;
+    st.v = Math.max(0, Math.min(62, st.v + (acc - brk - drag) * dt));
 
     const steerIn = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    st.steer += (steerIn - st.steer) * Math.min(1, dt * 8);
-    const roadCurv = curveAt(st.dist + 25);
-    const latTarget = (st.steer * 6.2 - roadCurv * 3.8) * Math.min(1, st.v / 10);
-    st.latV += (latTarget - st.latV) * Math.min(1, dt * 5);
+    st.steer += (steerIn - st.steer) * Math.min(1, dt * 7.5);
+    const roadCurv = curveAt(st.dist + 28);
+    const latTarget = (st.steer * 6.0 - roadCurv * 3.6) * Math.min(1, st.v / 9.5) * (0.75 + st.grip * 0.35);
+    st.latV += (latTarget - st.latV) * Math.min(1, dt * 4.8);
     st.lane += st.latV * dt;
 
-    if (Math.abs(st.lane) > 3.6) {
-      st.lane = Math.sign(st.lane) * 3.6;
-      st.v *= 0.85;
-      st.hp = Math.max(0, st.hp - 18 * dt);
+    if (Math.abs(st.lane) > 3.75) {
+      st.lane = Math.sign(st.lane) * 3.75;
+      st.v *= 0.82;
+      st.hp = Math.max(0, st.hp - 22 * dt);
     }
-
     st.dist += st.v * dt;
-    st.zScroll = (st.zScroll + st.v * dt) % (SEG_LEN * 4);
+    map.offset.y = -(st.dist * 0.22) % 1;
+    rough.offset.y = map.offset.y;
 
-    if (st.hazZ <= 0 && st.v > 12 && Math.random() < dt * 0.14) {
-      st.hazZ = 125;
-      st.hazLane = (Math.random() - 0.5) * 5.2;
-    }
-    if (st.hazZ > 0) {
-      st.hazZ -= st.v * dt;
-      hazardMesh.visible = true;
-      hazardMesh.position.set(st.hazLane, 0.65, -st.hazZ);
-      if (st.hazZ <= 0) {
-        if (Math.abs(st.lane - st.hazLane) < 1.5 && st.v > 10) { st.hp = Math.max(0, st.hp - 28); st.v *= 0.45; }
-        hazardMesh.visible = false;
-      }
+    if (gain && ac) {
+      osc.frequency.setTargetAtTime(38 + (st.rpm / 6500) * 145, ac.currentTime, 0.05);
+      gain.gain.setTargetAtTime(0.03 + (inp.gas ? 0.05 : 0.01), ac.currentTime, 0.08);
     }
   }
 
   const pos = roadGeo.attributes.position;
   for (let i = 0; i <= SEG_COUNT; i++) {
     const z = -i * SEG_LEN;
-    const d = st.dist + i * SEG_LEN;
-    const bend = Math.pow(i / SEG_COUNT, 1.65) * curveAt(d) * 26;
-    const idx0 = i * 2, idx1 = i * 2 + 1;
-    pos.setX(idx0, -ROAD_W * 0.5 + bend);
-    pos.setX(idx1,  ROAD_W * 0.5 + bend);
+    const bend = Math.pow(i / SEG_COUNT, 1.65) * curveAt(st.dist + i * SEG_LEN) * 30;
+    pos.setX(i*2, -ROAD_W*0.5 + bend);
+    pos.setX(i*2+1, ROAD_W*0.5 + bend);
+    if (i < SEG_COUNT) {
+      const y = 0.62;
+      railsL[i].position.set(-ROAD_W*0.5 - 0.22 + bend, y, z - SEG_LEN*0.5);
+      railsR[i].position.set( ROAD_W*0.5 + 0.22 + bend, y, z - SEG_LEN*0.5);
+    }
   }
   pos.needsUpdate = true;
 
-  dashes.forEach((m, i) => {
-    const z = -((i * 8.2 - st.zScroll * 2.2) % (SEG_COUNT * SEG_LEN));
+  const scroll = (st.dist * 0.5) % 8.5;
+  for (let i = 0; i < 50; i++) {
+    const z = -(i * 8.5 - scroll);
     const t = Math.min(1, Math.max(0, -z / (SEG_COUNT * SEG_LEN)));
-    m.position.set(Math.pow(t, 1.65) * curveAt(st.dist - z) * 26, 0.04, z);
-  });
-
-  posts.forEach(([l, r], i) => {
-    const z = -((i * 9.0 - st.zScroll * 2.2) % (SEG_COUNT * SEG_LEN));
-    const t = Math.min(1, Math.max(0, -z / (SEG_COUNT * SEG_LEN)));
-    const bend = Math.pow(t, 1.65) * curveAt(st.dist - z) * 26;
-    l.position.set(-ROAD_W * 0.5 - 0.35 + bend, 0.55, z);
-    r.position.set( ROAD_W * 0.5 + 0.35 + bend, 0.55, z);
-  });
-
-  trees.forEach(t => {
-    const span = 378;
-    const z = -(((t.userData.zOff - st.dist * 1.15) % span + span) % span);
-    const ratio = Math.min(1, -z / span);
-    const bend = Math.pow(ratio, 1.65) * curveAt(st.dist - z) * 26;
-    t.position.set(t.userData.side * t.userData.spread + bend, 5.2, z);
-  });
-
-  camera.position.x = st.lane;
-  camera.position.y = 1.45 + Math.sin(now * 0.022) * (st.v * 0.0012);
-  camera.rotation.z = -st.latV * 0.022;
-  targetObj.position.set(curveAt(st.dist + 35) * 18 - st.lane * 0.25, 0.3, -45);
-
-  const stopM = (st.v * st.v) / (2 * 22);
-  document.getElementById('p-spd').textContent = `${Math.round(st.v * 3.6)} км/год · G${st.gear} · ${st.rpm} rpm`;
-  document.getElementById('p-pos').textContent = `Смуга ${st.lane.toFixed(2)} · ${(st.dist/1000).toFixed(2)} км`;
-  document.getElementById('p-hp').textContent = `HP ${Math.round(st.hp)}% · Гальмо ${stopM.toFixed(0)}м`;
-
-  if (st.running && st.hp <= 0) {
-    st.running = false; st.hp = 100; st.v = 0; st.lane = 0; st.dist = 0; st.hazZ = 0; hazardMesh.visible = false;
-    document.getElementById('start').style.display = 'flex';
+    dummy.position.set(Math.pow(t, 1.65) * curveAt(st.dist - z) * 30, 0.03, z);
+    dummy.rotation.set(0,0,0); dummy.updateMatrix();
+    dashMesh.setMatrixAt(i, dummy.matrix);
   }
+  dashMesh.instanceMatrix.needsUpdate = true;
+
+  for (let i = 0; i < 48; i++) {
+    const z = -(i * 9.2 - scroll);
+    const t = Math.min(1, Math.max(0, -z / (SEG_COUNT * SEG_LEN)));
+    const bend = Math.pow(t, 1.65) * curveAt(st.dist - z) * 30;
+    for (const s of [-1, 1]) {
+      dummy.position.set(s*(ROAD_W*0.5 + 0.32) + bend, 0.95, z);
+      dummy.updateMatrix();
+      catMesh.setMatrixAt(i*2 + (s > 0 ? 1 : 0), dummy.matrix);
+    }
+  }
+  catMesh.instanceMatrix.needsUpdate = true;
+
+  const span = 432;
+  trees.forEach(g => {
+    const z = -(((g.userData.zOff - st.dist * 1.1) % span + span) % span);
+    const t = Math.min(1, -z / span);
+    const bend = Math.pow(t, 1.65) * curveAt(st.dist - z) * 30;
+    g.position.set(g.userData.side * g.userData.spread + bend, 0, z);
+  });
+
+  const shake = (st.v / 60) * 0.035;
+  camera.position.set(st.lane, 1.48 + Math.sin(now*0.028)*shake, 0);
+  camera.rotation.z = -st.latV * 0.026;
+  camera.fov = 64 + (st.v / 62) * 11;
+  camera.updateProjectionMatrix();
+  targetObj.position.set(curveAt(st.dist + 38) * 20 - st.lane * 0.2, 0.25, -48);
+
+  rctx.clearRect(0,0,rainCanvas.width,rainCanvas.height);
+  rctx.strokeStyle = 'rgba(195,215,240,.38)'; rctx.lineWidth = 1.1;
+  for (const d of drops) {
+    d.y += (d.sp + st.v * 14) * dt;
+    d.x += (-st.latV * 28 - 40) * dt;
+    if (d.y > rainCanvas.height) { d.y = -20; d.x = Math.random()*rainCanvas.width; }
+    rctx.beginPath(); rctx.moveTo(d.x, d.y); rctx.lineTo(d.x - 5, d.y + d.len); rctx.stroke();
+  }
+
+  const kmh = Math.round(st.v * 3.6);
+  const stopM = (st.v * st.v) / (2 * 23 * st.grip);
+  document.getElementById('d-spd').textContent = kmh;
+  document.getElementById('d-rpm').textContent = (st.rpm/1000).toFixed(1);
+  document.getElementById('d-gear').textContent = st.running ? `G${st.gear}` : 'N';
+  document.getElementById('h-info').textContent = `${kmh} км/год · G${st.gear} · ${(st.dist/1000).toFixed(2)} км`;
+  document.getElementById('h-phys').textContent = `Зчеплення ${st.grip.toFixed(2)} · Гальмо ${stopM.toFixed(0)}м · HP ${Math.round(st.hp)}%`;
+
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
-document.getElementById('go').onclick = () => { st.running = true; document.getElementById('start').style.display = 'none'; };
+document.getElementById('go').onclick = () => {
+  initAudio();
+  st.running = true;
+  document.getElementById('start').style.display = 'none';
+};
 requestAnimationFrame(tick);
 </script>
 </body>
