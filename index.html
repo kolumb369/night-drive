@@ -3,316 +3,195 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Night Drive Hybrid 3D</title>
+<title>Night Drive — Real POV</title>
 <style>
   * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
-  html, body { width:100%; height:100%; overflow:hidden; background:#030508; color:#ece7dc; font-family:system-ui,sans-serif; }
-  #rain { position:fixed; inset:0; z-index:8; pointer-events:none; }
-  #cockpitImg {
-    position:fixed; inset:0; width:100%; height:100%; object-fit:cover; object-position:center bottom;
-    z-index:12; pointer-events:none; display:none;
+  html, body { width:100%; height:100%; overflow:hidden; background:#030406; color:#ece7dc; font-family:system-ui,sans-serif; }
+  #stage { position:fixed; inset:0; overflow:hidden; background:#030406; }
+  .scene {
+    position:fixed; inset:-4%; width:108%; height:108%;
+    object-fit:cover; object-position:center;
+    opacity:0; transition:opacity .28s ease; pointer-events:none;
+    will-change:transform,opacity,filter;
   }
-  #cabinFallback { position:fixed; inset:0; z-index:12; pointer-events:none; overflow:hidden; }
-  .pillar {
-    position:absolute; top:-5%; bottom:15%; width:15vw; max-width:190px;
-    background:linear-gradient(90deg, #040609 0%, #0d1219 72%, rgba(13,18,25,0) 100%);
+  .scene.active { opacity:1; }
+  #rain { position:fixed; inset:0; z-index:6; pointer-events:none; opacity:.45; }
+  #brakeGlow {
+    position:fixed; inset:0; z-index:7; pointer-events:none; opacity:0;
+    background:radial-gradient(circle at 50% 85%, rgba(255,42,32,.26), transparent 62%);
+    transition:opacity .12s ease;
   }
-  .pillar.l { left:-3%; transform:skewX(14deg); }
-  .pillar.r { right:-3%; transform:skewX(-14deg) scaleX(-1); }
-  .dash {
-    position:absolute; left:50%; bottom:-14px; transform:translateX(-50%);
-    width:min(1120px, 106vw); height:25vh; min-height:135px;
-    background:radial-gradient(ellipse at 50% 0%, rgba(255,135,55,.15), transparent 58%),
-      linear-gradient(180deg, #131821 0%, #070a0f 55%, #030508 100%);
-    border-top:2px solid rgba(255,155,80,.28); border-radius:42% 42% 0 0 / 32px 32px 0 0;
-  }
-  .cluster {
-    position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
-    z-index:16; pointer-events:none; display:flex; gap:14px;
-  }
-  .dial {
-    width:78px; height:78px; border-radius:50%;
-    border:1.5px solid rgba(255,165,90,.38);
-    background:radial-gradient(circle, rgba(255,115,30,.18), rgba(5,7,11,.94) 74%);
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-  }
-  .dial b { font-size:18px; color:#ff9f4d; line-height:1; }
-  .dial small { font-size:9px; opacity:.75; margin-top:3px; }
-  #wheel {
-    position:fixed; left:50%; bottom:-62px; z-index:15; pointer-events:none;
-    width:min(340px, 64vw); height:165px; transform:translateX(-50%); transform-origin:50% 100%;
-  }
-  #hud { position:fixed; top:10px; left:10px; right:10px; z-index:24; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
-  .chip { background:rgba(6,9,14,.72); border:1px solid rgba(236,231,220,.22); border-radius:8px; padding:4px 8px; font-size:11px; font-weight:700; }
-  #controls { position:fixed; bottom:12px; left:12px; right:12px; z-index:28; display:flex; justify-content:space-between; align-items:flex-end; }
-  .row { display:flex; gap:9px; }
-  button.btn { min-width:58px; height:54px; border-radius:14px; background:rgba(7,10,16,.82); border:1.5px solid rgba(236,231,220,.32); color:#ece7dc; font-size:14px; font-weight:800; touch-action:none; cursor:pointer; }
-  button.btn.on { background:rgba(255,122,26,.3); border-color:#ff9d4d; transform:scale(.95); }
-  #gas { width:74px; border-color:#58b4ff; color:#9bd6ff; }
-  #brake { width:74px; border-color:#ff5247; color:#ff968f; }
-  #start { position:fixed; inset:0; z-index:45; background:rgba(3,5,8,.95); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  #hud { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
+  .pill { background:rgba(6,8,12,.72); border:1px solid rgba(236,231,220,.24); border-radius:8px; padding:5px 9px; font-size:12px; font-weight:800; backdrop-filter:blur(6px); }
+  .amber { color:#ff9642; border-color:rgba(255,150,66,.55); }
+  .cyan { color:#7cc6ff; border-color:rgba(124,198,255,.55); }
+  #controls { position:fixed; bottom:14px; left:14px; right:14px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; }
+  .row { display:flex; gap:10px; }
+  button.ctrl { min-width:64px; height:60px; border-radius:15px; background:rgba(7,10,15,.78); border:1.5px solid rgba(236,231,220,.34); color:#ece7dc; font-size:15px; font-weight:900; touch-action:none; cursor:pointer; }
+  button.ctrl.on { background:rgba(255,122,26,.3); border-color:#ff9642; transform:scale(.95); }
+  #gas { width:82px; border-color:#69beff; color:#a5d8ff; }
+  #brake { width:80px; border-color:#ff5449; color:#ff9b94; }
+  #start { position:fixed; inset:0; z-index:40; background:rgba(3,4,6,.94); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
   #go { background:#ff7a1a; color:#05070a; border:none; border-radius:12px; padding:14px 32px; font-size:16px; font-weight:900; cursor:pointer; }
 </style>
 </head>
 <body>
+<div id="stage">
+  <img id="img-straight" class="scene active" src="./assets/straight.jpg" alt="straight">
+  <img id="img-left"     class="scene"        src="./assets/left.jpg"     alt="left">
+  <img id="img-right"    class="scene"        src="./assets/right.jpg"    alt="right">
+  <img id="img-fog"      class="scene"        src="./assets/fog.jpg"      alt="fog">
+  <img id="img-oncoming" class="scene"        src="./assets/oncoming.jpg" alt="oncoming">
+  <img id="img-hazard"   class="scene"        src="./assets/hazard.jpg"   alt="hazard">
+</div>
 <canvas id="rain"></canvas>
-<img id="cockpitImg" src="./assets/cockpit.png" alt="Cockpit">
-<div id="cabinFallback">
-  <div class="pillar l"></div><div class="pillar r"></div>
-  <div class="dash"></div>
-</div>
-<svg id="wheel" viewBox="0 0 360 180">
-  <path d="M 32 165 A 148 148 0 0 1 328 165" fill="none" stroke="#161b23" stroke-width="26" stroke-linecap="round"/>
-  <line x1="52" y1="122" x2="145" y2="122" stroke="#1b212b" stroke-width="18" stroke-linecap="round"/>
-  <line x1="308" y1="122" x2="215" y2="122" stroke="#1b212b" stroke-width="18" stroke-linecap="round"/>
-  <line x1="180" y1="122" x2="180" y2="176" stroke="#1b212b" stroke-width="22" stroke-linecap="round"/>
-  <circle cx="180" cy="126" r="32" fill="#0e1218" stroke="#2c3545" stroke-width="3"/>
-</svg>
-<div class="cluster">
-  <div class="dial"><b id="g-rpm">0.9</b><small>RPM</small></div>
-  <div class="dial"><b id="g-spd">0</b><small>KM/H</small></div>
-  <div class="dial"><b id="g-gear">N</b><small>GEAR</small></div>
-</div>
+<div id="brakeGlow"></div>
 <div id="hud">
-  <div class="chip" id="h-main">0 км/год · 0.00 км · HP 100%</div>
-  <div class="chip" id="h-assets">GLB: fallback · CAM: no</div>
+  <div class="pill amber" id="h-spd">0 км/год · G1 · 900 rpm</div>
+  <div class="pill cyan"  id="h-scene">Сцена: straight · 0.00 км</div>
+  <div class="pill"       id="h-hp">HP 100% · Гальмо 0м</div>
 </div>
 <div id="controls">
   <div class="row">
-    <button class="btn" id="left">◀</button>
-    <button class="btn" id="right">▶</button>
+    <button class="ctrl" id="left">◀</button>
+    <button class="ctrl" id="right">▶</button>
   </div>
   <div class="row">
-    <button class="btn" id="gearBtn">AUTO</button>
-    <button class="btn" id="brake">ГАЛЬМО</button>
-    <button class="btn" id="gas">ГАЗ</button>
+    <button class="ctrl" id="gearBtn">AUTO</button>
+    <button class="ctrl" id="brake">ГАЛЬМО</button>
+    <button class="ctrl" id="gas">ГАЗ</button>
   </div>
 </div>
 <div id="start">
-  <h1>NIGHT DRIVE HYBRID 3D</h1>
-  <p style="max-width:460px;font-size:14px;opacity:.85;">Bloom-постпроцесинг, рефрактивні краплі дощу по склу, автопідвантаження GLB/PNG з <code>assets/</code> і фізика заносу.</p>
+  <h1>NIGHT DRIVE — REAL POV</h1>
+  <p style="max-width:440px;font-size:14px;opacity:.85;">Живі кадри з кабіни (<code>straight</code>, <code>left</code>, <code>right</code>, <code>fog</code>, <code>oncoming</code>, <code>hazard</code>) з динамікою руху, дощем і звуком двигуна.</p>
   <button id="go">ЗАВЕСТИ</button>
 </div>
-<script type="module">
-import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
-import { EffectComposer } from 'https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'https://unpkg.com/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { GLTFLoader } from 'https://unpkg.com/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
-
-const cockpitImg = document.getElementById('cockpitImg');
-const cabinFallback = document.getElementById('cabinFallback');
-let hasCockpitPng = false;
-cockpitImg.onload = () => { hasCockpitPng = true; cockpitImg.style.display = 'block'; cabinFallback.style.display = 'none'; };
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x030509);
-scene.fog = new THREE.FogExp2(0x070c14, 0.018);
-
-const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 260);
-const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.3;
-document.body.prepend(renderer.domElement);
-
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.52, 0.45, 0.78);
-composer.addPass(bloom);
+<script>
+const imgs = {
+  straight: document.getElementById('img-straight'),
+  left:     document.getElementById('img-left'),
+  right:    document.getElementById('img-right'),
+  fog:      document.getElementById('img-fog'),
+  oncoming: document.getElementById('img-oncoming'),
+  hazard:   document.getElementById('img-hazard'),
+};
 
 const rain = document.getElementById('rain');
 const rctx = rain.getContext('2d');
 let drops = [];
-function resizeAll() {
-  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+function resizeRain() {
   rain.width = innerWidth; rain.height = innerHeight;
-  drops = Array.from({length:160}, () => ({
+  drops = Array.from({length:120}, () => ({
     x:Math.random()*innerWidth, y:Math.random()*innerHeight,
-    r:1.5+Math.random()*4.2, vy:240+Math.random()*380, vx:(Math.random()-.5)*40
+    len:10+Math.random()*16, sp:480+Math.random()*380
   }));
 }
-resizeAll(); addEventListener('resize', resizeAll);
-
-scene.add(new THREE.HemisphereLight(0x2d425c, 0x07090d, 0.65));
-const target = new THREE.Object3D(); scene.add(target);
-const beamL = new THREE.SpotLight(0xfff1d6, 62, 145, Math.PI/5.2, 0.68, 1.45);
-const beamR = new THREE.SpotLight(0xfff1d6, 62, 145, Math.PI/5.2, 0.68, 1.45);
-beamL.position.set(-0.7, 0.92, -0.4); beamL.target = target;
-beamR.position.set(0.7, 0.92, -0.4);  beamR.target = target;
-scene.add(beamL, beamR);
-
-const SEG = 200, SEGLEN = 2.4, ROADW = 9.0;
-const roadGeo = new THREE.PlaneGeometry(ROADW, SEG * SEGLEN, 1, SEG);
-roadGeo.rotateX(-Math.PI/2);
-const roadMat = new THREE.ShaderMaterial({
-  uniforms: { uDist:{value:0}, uFogColor:{value:new THREE.Color(0x070c14)}, uFogDensity:{value:0.018} },
-  vertexShader: `varying vec2 vUv; varying float vDist; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vDist=-mv.z; gl_Position=projectionMatrix*mv; }`,
-  fragmentShader: `
-    uniform float uDist; uniform vec3 uFogColor; uniform float uFogDensity;
-    varying vec2 vUv; varying float vDist;
-    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-    void main(){
-      float x = vUv.x*2.0-1.0; float z = vUv.y*260.0+uDist;
-      float grain = hash(floor(vec2(vUv.x*150.0, z*1.9)));
-      float puddle = smoothstep(0.42, 0.85, sin(x*7.2+sin(z*0.04)*2.0)*cos(z*0.07));
-      float beam = exp(-pow(x*1.5,2.0))*exp(-vDist*0.024);
-      float spec = pow(max(0.0,1.0-abs(x)*1.3),3.0)*puddle*0.72;
-      float edge = smoothstep(0.88,0.94,abs(x));
-      vec3 base = mix(vec3(0.05,0.065,0.085), vec3(0.16,0.21,0.28), puddle*0.75+grain*0.12);
-      vec3 col = base + vec3(1.0,0.88,0.68)*(beam*0.46+spec*0.62);
-      col = mix(col, vec3(0.95,0.9,0.82), edge*0.68);
-      float fog = 1.0 - exp(-uFogDensity*uFogDensity*vDist*vDist);
-      col = mix(col, uFogColor, clamp(fog,0.0,1.0));
-      gl_FragColor = vec4(col,1.0);
-    }
-  `
-});
-scene.add(new THREE.Mesh(roadGeo, roadMat));
-
-const trees = [];
-const trGeo = new THREE.CylinderGeometry(0.2, 0.44, 13, 5);
-const trMat = new THREE.MeshStandardMaterial({ color:0x0c100f, roughness:0.95 });
-const crGeo = new THREE.ConeGeometry(2.9, 9.5, 6);
-const crMat = new THREE.MeshStandardMaterial({ color:0x08110e, roughness:0.92 });
-for (let i = 0; i < 120; i++) {
-  const g = new THREE.Group();
-  const tr = new THREE.Mesh(trGeo, trMat); tr.position.y = 6.5;
-  const cr = new THREE.Mesh(crGeo, crMat); cr.position.y = 12.2;
-  g.add(tr, cr);
-  const s = 0.72 + (i%5)*0.18; g.scale.set(s,s,s);
-  g.userData = { side:i%2===0?-1:1, spread:6.8+(i%8)*2.3, zOff:i*3.8 };
-  scene.add(g); trees.push(g);
-}
-
-const traffic = new THREE.Group();
-const tBody = new THREE.Mesh(new THREE.BoxGeometry(1.9,1.3,4.2), new THREE.MeshStandardMaterial({color:0x151921,roughness:0.3,metalness:0.7}));
-tBody.position.y = 0.85;
-const hlGeo = new THREE.SphereGeometry(0.2,8,8);
-const hlMat = new THREE.MeshBasicMaterial({color:0xffffff});
-const hlL = new THREE.Mesh(hlGeo,hlMat); hlL.position.set(-0.68,0.78,2.15);
-const hlR = new THREE.Mesh(hlGeo,hlMat); hlR.position.set(0.68,0.78,2.15);
-traffic.add(tBody, hlL, hlR);
-traffic.visible = false;
-scene.add(traffic);
-
-let glbStatus = 'fallback';
-const loader = new GLTFLoader();
-loader.load('./assets/traffic_car.glb', gltf => {
-  traffic.remove(tBody);
-  gltf.scene.scale.set(1.1,1.1,1.1);
-  traffic.add(gltf.scene);
-  glbStatus = 'traffic.glb';
-}, undefined, () => {});
-loader.load('./assets/forest_pack.glb', gltf => {
-  trees.forEach(g => { g.clear(); g.add(gltf.scene.clone()); });
-  glbStatus = glbStatus === 'fallback' ? 'forest.glb' : 'both GLB';
-}, undefined, () => {});
+resizeRain(); addEventListener('resize', resizeRain);
 
 let ac, osc, gain;
 function initAudio() {
   if (ac) return;
   ac = new (AudioContext || webkitAudioContext)();
-  osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 45;
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+  osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 46;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
   gain = ac.createGain(); gain.gain.value = 0.0001;
   osc.connect(lp); lp.connect(gain); gain.connect(ac.destination); osc.start();
 }
 
 const inp = { left:false, right:false, gas:false, brake:false };
 let manualGear = 0;
-function bind(id,k){
-  const el=document.getElementById(id);
-  const on=e=>{e.preventDefault();inp[k]=true;el.classList.add('on');};
-  const off=e=>{e.preventDefault();inp[k]=false;el.classList.remove('on');};
-  el.addEventListener('pointerdown',on);
-  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,off));
+function bind(id, k) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); inp[k]=true; el.classList.add('on'); };
+  const off = e => { e.preventDefault(); inp[k]=false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, off));
 }
-['left','right','gas','brake'].forEach(k=>bind(k,k));
-document.getElementById('gearBtn').onclick=()=>{
-  manualGear=(manualGear+1)%6;
-  document.getElementById('gearBtn').textContent=manualGear===0?'AUTO':`G${manualGear}`;
+['left','right','gas','brake'].forEach(k => bind(k, k));
+document.getElementById('gearBtn').onclick = () => {
+  manualGear = (manualGear + 1) % 6;
+  document.getElementById('gearBtn').textContent = manualGear === 0 ? 'AUTO' : `G${manualGear}`;
 };
 
-const st={running:false,v:0,gear:1,rpm:900,lane:0,latV:0,steer:0,drift:0,dist:0,hp:100,grip:0.7,trZ:0,trLane:-2.1,trSpd:25};
-const G_MAX=[0,14,24,35,46,60];
-const curveAt=d=>Math.sin(d*0.011)*0.68+Math.cos(d*0.004)*0.42;
+const st = { running:false, v:0, gear:1, rpm:900, steer:0, dist:0, hp:100, scene:'straight', eventTimer:0, fogMode:false };
+const G_MAX = [0, 14, 24, 35, 46, 60];
 
-let prev=performance.now();
-function tick(now){
-  const dt=Math.min(0.05,(now-prev)/1000); prev=now;
-  if(st.running){
-    if(manualGear===0){st.gear=1;for(let g=1;g<G_MAX.length;g++)if(st.v>G_MAX[g-1]*0.78)st.gear=g;}else st.gear=manualGear;
-    const ratio=Math.min(1.2,st.v/Math.max(1,G_MAX[st.gear]));
-    st.rpm=Math.round(920+(inp.gas?5400:1000)*Math.min(1,ratio));
-    const acc=inp.gas?(14-st.gear*1.15)*(ratio>1.05?0.25:1):0;
-    const brk=inp.brake?23*st.grip:0;
-    const drag=0.0033*st.v*st.v+0.26*st.v;
-    st.v=Math.max(0,Math.min(62,st.v+(acc-brk-drag)*dt));
-    const steerIn=(inp.right?1:0)-(inp.left?1:0);
-    st.steer+=(steerIn-st.steer)*Math.min(1,dt*7.5);
-    const roadCurv=curveAt(st.dist+28);
-    const latTarget=(st.steer*6.2-roadCurv*3.7)*Math.min(1,st.v/9.5)*(0.74+st.grip*0.35);
-    st.drift=Math.min(1,st.drift*0.88+Math.abs(latTarget-st.latV)*0.22);
-    st.latV+=(latTarget-st.latV)*Math.min(1,dt*4.6);
-    st.lane+=st.latV*dt;
-    if(Math.abs(st.lane)>3.9){st.lane=Math.sign(st.lane)*3.9;st.v*=0.82;st.hp=Math.max(0,st.hp-22*dt);}
-    st.dist+=st.v*dt;
-    roadMat.uniforms.uDist.value=st.dist;
-    if(st.trZ<=0&&st.v>10&&Math.random()<dt*0.18){st.trZ=210;st.trLane=-2.1;st.trSpd=22+Math.random()*10;}
-    if(st.trZ>0){
-      st.trZ-=(st.v+st.trSpd)*dt;
-      const t=Math.max(0,Math.min(1,st.trZ/(SEG*SEGLEN)));
-      traffic.visible=true;
-      traffic.position.set(st.trLane+Math.pow(t,1.65)*curveAt(st.dist+st.trZ)*32,0,-st.trZ);
-      if(st.trZ<=1.8&&Math.abs(st.lane-st.trLane)<1.55){st.hp=Math.max(0,st.hp-45);st.v*=0.35;st.trZ=0;traffic.visible=false;}
-      if(st.trZ<=0)traffic.visible=false;
+function setScene(name) {
+  if (st.scene === name) return;
+  st.scene = name;
+  for (const [k, el] of Object.entries(imgs)) el.classList.toggle('active', k === name);
+}
+
+let prev = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - prev)/1000); prev = now;
+
+  if (st.running) {
+    if (manualGear === 0) {
+      st.gear = 1;
+      for (let g = 1; g < G_MAX.length; g++) if (st.v > G_MAX[g-1]*0.78) st.gear = g;
+    } else st.gear = manualGear;
+
+    const ratio = Math.min(1.2, st.v / Math.max(1, G_MAX[st.gear]));
+    st.rpm = Math.round(920 + (inp.gas ? 5300 : 1000)*Math.min(1, ratio));
+    const acc = inp.gas ? (14 - st.gear*1.15)*(ratio > 1.05 ? 0.25 : 1) : 0;
+    const brk = inp.brake ? 23 : 0;
+    const drag = 0.0033*st.v*st.v + 0.26*st.v;
+    st.v = Math.max(0, Math.min(62, st.v + (acc - brk - drag)*dt));
+
+    const targetSteer = (inp.right?1:0) - (inp.left?1:0);
+    st.steer += (targetSteer - st.steer)*Math.min(1, dt*8);
+    st.dist += st.v*dt;
+
+    if (st.eventTimer > 0) {
+      st.eventTimer -= dt;
+    } else if (st.v > 8 && Math.random() < dt*0.18) {
+      const ev = Math.random() < 0.55 ? 'oncoming' : 'hazard';
+      setScene(ev);
+      st.eventTimer = 2.4;
+      if (ev === 'hazard' && inp.gas && !inp.brake) st.hp = Math.max(0, st.hp - 14);
+    } else if (st.steer < -0.35) {
+      setScene('left');
+    } else if (st.steer > 0.35) {
+      setScene('right');
+    } else if (Math.sin(st.dist * 0.0045) > 0.78) {
+      setScene('fog');
+    } else {
+      setScene('straight');
     }
-    if(ac&&gain){osc.frequency.setTargetAtTime(38+(st.rpm/6500)*155,ac.currentTime,0.05);gain.gain.setTargetAtTime(0.03+(inp.gas?0.055:0.01),ac.currentTime,0.08);}
+
+    if (ac && gain) {
+      osc.frequency.setTargetAtTime(38 + (st.rpm/6500)*150, ac.currentTime, 0.05);
+      gain.gain.setTargetAtTime(0.03 + (inp.gas ? 0.055 : 0.01), ac.currentTime, 0.08);
+    }
   }
-  const pos=roadGeo.attributes.position;
-  for(let i=0;i<=SEG;i++){
-    const bend=Math.pow(i/SEG,1.65)*curveAt(st.dist+i*SEGLEN)*32;
-    pos.setX(i*2,-ROADW*0.5+bend); pos.setX(i*2+1,ROADW*0.5+bend);
-  }
-  pos.needsUpdate=true;
-  const span=432;
-  trees.forEach(g=>{
-    const z=-(((g.userData.zOff-st.dist*1.12)%span+span)%span);
-    const t=Math.min(1,-z/span);
-    g.position.set(g.userData.side*g.userData.spread+Math.pow(t,1.65)*curveAt(st.dist-z)*32,0,z);
-  });
-  const shake=(st.v/62)*0.03;
-  camera.position.set(st.lane,1.48+Math.sin(now*0.03)*shake,0);
-  camera.rotation.z=-st.latV*0.025;
-  camera.fov=62+(st.v/62)*10; camera.updateProjectionMatrix();
-  target.position.set(curveAt(st.dist+40)*22-st.lane*0.2,0.25,-50);
-  document.getElementById('wheel').style.transform=`translateX(-50%) rotate(${st.steer*48-st.drift*14*Math.sign(st.latV||1)}deg)`;
+
+  const shakeY = Math.sin(now*0.032) * (st.v/62) * 5;
+  const panX = -st.steer * 26;
+  const zoom = 1.03 + (st.v/62)*0.06;
+  const activeEl = imgs[st.scene];
+  activeEl.style.transform = `translate3d(${panX}px, ${shakeY}px, 0) scale(${zoom})`;
+  activeEl.style.filter = inp.brake && st.v > 2 ? 'brightness(0.88) contrast(1.08)' : 'none';
+  document.getElementById('brakeGlow').style.opacity = (inp.brake && st.v > 2) ? '1' : '0';
 
   rctx.clearRect(0,0,rain.width,rain.height);
-  for(const d of drops){
-    d.y+=(d.vy+st.v*11)*dt; d.x+=(d.vx-st.latV*22)*dt;
-    if(d.y>rain.height){d.y=-10;d.x=Math.random()*rain.width;}
-    const grad=rctx.createRadialGradient(d.x,d.y,0,d.x,d.y,d.r*2.2);
-    grad.addColorStop(0,'rgba(220,235,255,.35)'); grad.addColorStop(1,'rgba(220,235,255,0)');
-    rctx.fillStyle=grad; rctx.beginPath(); rctx.arc(d.x,d.y,d.r*2.2,0,Math.PI*2); rctx.fill();
+  rctx.strokeStyle = 'rgba(205,225,245,.34)'; rctx.lineWidth = 1.1;
+  for (const d of drops) {
+    d.y += (d.sp + st.v*12)*dt; d.x += (-st.steer*35 - 42)*dt;
+    if (d.y > rain.height) { d.y = -15; d.x = Math.random()*rain.width; }
+    rctx.beginPath(); rctx.moveTo(d.x, d.y); rctx.lineTo(d.x-5, d.y+d.len); rctx.stroke();
   }
-  if(inp.brake&&st.v>2){rctx.fillStyle='rgba(255,50,40,.11)';rctx.fillRect(0,0,rain.width,rain.height);}
 
-  const kmh=Math.round(st.v*3.6);
-  document.getElementById('g-spd').textContent=kmh;
-  document.getElementById('g-rpm').textContent=(st.rpm/1000).toFixed(1);
-  document.getElementById('g-gear').textContent=st.running?`G${st.gear}`:'N';
-  document.getElementById('h-main').textContent=`${kmh} км/год · ${(st.dist/1000).toFixed(2)} км · HP ${Math.round(st.hp)}%`;
-  document.getElementById('h-assets').textContent=`GLB: ${glbStatus} · CAM: ${hasCockpitPng?'yes':'no'}`;
+  const kmh = Math.round(st.v*3.6);
+  const stopM = (st.v*st.v)/(2*23);
+  document.getElementById('h-spd').textContent = `${kmh} км/год · G${st.gear} · ${st.rpm} rpm`;
+  document.getElementById('h-scene').textContent = `Сцена: ${st.scene} · ${(st.dist/1000).toFixed(2)} км`;
+  document.getElementById('h-hp').textContent = `HP ${Math.round(st.hp)}% · Гальмо ${stopM.toFixed(0)}м`;
 
-  if(st.running&&st.hp<=0){st.running=false;st.hp=100;st.v=0;st.lane=0;st.dist=0;st.trZ=0;traffic.visible=false;document.getElementById('start').style.display='flex';}
-  composer.render();
   requestAnimationFrame(tick);
 }
-document.getElementById('go').onclick=()=>{initAudio();st.running=true;document.getElementById('start').style.display='none';};
+document.getElementById('go').onclick = () => { initAudio(); st.running=true; document.getElementById('start').style.display='none'; };
 requestAnimationFrame(tick);
 </script>
 </body>
