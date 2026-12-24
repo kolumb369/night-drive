@@ -3,420 +3,257 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Night Forest POV — Variant B</title>
+<title>Night Forest POV — Physics Fix</title>
 <style>
-  :root {
-    --bg: #0E1116;
-    --beam: #E6E1D6;
-    --amber: #FF7A1A;
-    --cyan: #2DA8FF;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--beam); font-family: system-ui, -apple-system, sans-serif; }
+  :root { --bg:#0E1116; --beam:#E6E1D6; --amber:#FF7A1A; --cyan:#2DA8FF; }
+  * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--beam); font-family:system-ui,sans-serif; }
 
-  #stage {
-    position: relative; width: 100vw; height: 100vh; overflow: hidden;
-    background: radial-gradient(circle at 50% 45%, #192230 0%, var(--bg) 75%);
+  #rot-wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); }
+  #stage { position:relative; width:100%; height:100%; overflow:hidden; }
+  @media (orientation: portrait) {
+    #stage { width:100vh; height:100vw; transform:rotate(90deg); transform-origin:center center; }
   }
+
   .layer {
-    position: absolute; inset: -6%; width: 112%; height: 112%;
-    object-fit: cover; opacity: 0; transition: opacity 0.32s ease;
-    will-change: transform, opacity, filter;
-    pointer-events: none;
+    position:absolute; inset:-10%; width:120%; height:120%;
+    object-fit:cover; opacity:0; transition:opacity 0.16s linear;
+    pointer-events:none; z-index:1;
   }
-  .layer.active { opacity: 1; }
+  .layer.active { opacity:1; }
 
-  #vignette {
-    position: absolute; inset: 0; pointer-events: none; z-index: 2;
-    background:
-      radial-gradient(circle at 50% 48%, transparent 42%, rgba(14,17,22,0.82) 100%),
-      linear-gradient(to top, rgba(14,17,22,0.75) 0%, transparent 28%);
-  }
-  #beam-overlay {
-    position: absolute; inset: 0; pointer-events: none; z-index: 3;
-    mix-blend-mode: screen; opacity: 0.45; transition: opacity 0.2s, filter 0.2s;
-    background: radial-gradient(ellipse 58% 42% at 50% 56%, rgba(230,225,214,0.34), transparent 72%);
-  }
-  #flash {
-    position: absolute; inset: 0; pointer-events: none; z-index: 4;
-    opacity: 0; background: rgba(255, 122, 26, 0.35); transition: opacity 0.15s;
+  #phys-canvas {
+    position:absolute; inset:0; width:100%; height:100%;
+    z-index:4; pointer-events:none;
   }
 
   #hud {
-    position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
-    display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
-    pointer-events: none;
+    position:absolute; top:10px; left:14px; right:14px; z-index:15;
+    display:flex; gap:8px; flex-wrap:wrap; pointer-events:none;
   }
   .pill {
-    background: rgba(14,17,22,0.78); border: 1px solid rgba(230,225,214,0.22);
-    backdrop-filter: blur(6px); border-radius: 10px; padding: 6px 11px;
-    font-size: 13px; font-weight: 700; letter-spacing: 0.3px;
+    background:rgba(14,17,22,0.82); border:1px solid rgba(230,225,214,0.25);
+    border-radius:8px; padding:5px 9px; font-size:12px; font-weight:800;
   }
-  .amber { color: var(--amber); border-color: rgba(255,122,26,0.55); }
-  .cyan { color: var(--cyan); border-color: rgba(45,168,255,0.55); }
+  .amber { color:var(--amber); border-color:rgba(255,122,26,0.65); }
+  .cyan { color:var(--cyan); border-color:rgba(45,168,255,0.65); }
 
-  #qte {
-    position: absolute; top: 22%; left: 50%; transform: translateX(-50%); z-index: 12;
-    display: none; flex-direction: column; align-items: center; gap: 6px;
-    background: rgba(14,17,22,0.88); border: 2px solid var(--amber);
-    border-radius: 14px; padding: 12px 18px; text-align: center;
-    box-shadow: 0 0 28px rgba(255,122,26,0.35);
-  }
-  #qte.show { display: flex; }
-  #qte-title { font-size: 16px; font-weight: 800; color: var(--amber); }
-  #qte-bar-wrap { width: 210px; height: 8px; background: #222936; border-radius: 99px; overflow: hidden; }
-  #qte-bar { height: 100%; width: 100%; background: linear-gradient(90deg, var(--cyan), var(--amber)); }
-
-  #top-actions {
-    position: absolute; top: 58px; right: 12px; z-index: 15;
-    display: flex; gap: 6px;
-  }
-  .mini-btn {
-    background: rgba(14,17,22,0.78); color: var(--beam);
-    border: 1px solid rgba(230,225,214,0.3); border-radius: 8px;
-    padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  #dbg {
+    position:absolute; top:44px; left:14px; z-index:15;
+    font-size:11px; color:#9aa4b2; background:rgba(14,17,22,0.75);
+    padding:3px 7px; border-radius:6px; pointer-events:none;
   }
 
   #controls {
-    position: absolute; bottom: 16px; left: 14px; right: 14px; z-index: 15;
-    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+    position:absolute; bottom:14px; left:16px; right:16px; z-index:25;
+    display:flex; justify-content:space-between; align-items:flex-end;
   }
-  .group { display: flex; gap: 10px; }
+  .grp { display:flex; gap:12px; }
   .pad {
-    width: 68px; height: 68px; border-radius: 50%;
-    background: rgba(14,17,22,0.74); border: 2px solid rgba(230,225,214,0.35);
-    color: var(--beam); font-size: 22px; font-weight: 800;
-    backdrop-filter: blur(6px); touch-action: none; cursor: pointer;
+    width:72px; height:72px; border-radius:50%;
+    background:rgba(14,17,22,0.8); border:2px solid rgba(230,225,214,0.4);
+    color:var(--beam); font-size:20px; font-weight:900; touch-action:none; cursor:pointer;
   }
-  .pad:active, .pad.on { transform: scale(0.94); background: rgba(45,168,255,0.28); border-color: var(--cyan); }
-  #gas { border-color: var(--cyan); color: var(--cyan); }
-  #brake { border-color: var(--amber); color: var(--amber); }
+  .pad.on { transform:scale(0.92); background:rgba(45,168,255,0.3); border-color:var(--cyan); }
+  #gas { border-radius:18px; width:86px; border-color:var(--cyan); color:var(--cyan); }
+  #brake { border-radius:18px; width:76px; border-color:var(--amber); color:var(--amber); }
 
-  #start-overlay {
-    position: absolute; inset: 0; z-index: 30;
-    background: rgba(14,17,22,0.92);
-    display: flex; flex-direction: column; justify-content: center; align-items: center;
-    gap: 14px; padding: 24px; text-align: center;
+  #start {
+    position:absolute; inset:0; z-index:40; background:rgba(14,17,22,0.92);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center;
   }
-  #start-btn {
-    background: var(--amber); color: #0E1116; border: none; border-radius: 12px;
-    padding: 14px 28px; font-size: 16px; font-weight: 900; cursor: pointer;
-  }
-  #status { font-size: 12px; color: #9aa4b2; max-width: 420px; }
+  #go { background:var(--amber); color:#0E1116; border:none; border-radius:12px; padding:13px 28px; font-weight:900; font-size:16px; cursor:pointer; }
 </style>
 </head>
 <body>
-<div id="stage">
-  <img id="img-straight" class="layer active" alt="straight">
-  <img id="img-left" class="layer" alt="left">
-  <img id="img-right" class="layer" alt="right">
-  <img id="img-hazard" class="layer" alt="hazard">
-  <img id="img-oncoming" class="layer" alt="oncoming">
-  <img id="img-fog" class="layer" alt="fog">
+<div id="rot-wrap">
+  <div id="stage">
+    <img id="img-straight" class="layer active" src="./assets/straight.jpg" alt="">
+    <img id="img-left" class="layer" src="./assets/left.jpg" alt="">
+    <img id="img-right" class="layer" src="./assets/right.jpg" alt="">
+    <img id="img-hazard" class="layer" src="./assets/hazard.jpg" alt="">
+    <img id="img-oncoming" class="layer" src="./assets/oncoming.jpg" alt="">
+    <img id="img-fog" class="layer" src="./assets/fog.jpg" alt="">
 
-  <div id="vignette"></div>
-  <div id="beam-overlay"></div>
-  <div id="flash"></div>
+    <canvas id="phys-canvas"></canvas>
 
-  <div id="hud">
-    <div class="pill amber" id="hud-speed">0 км/год</div>
-    <div class="pill cyan" id="hud-dist">0.0 км</div>
-    <div class="pill" id="hud-score">0 pts · x1</div>
-    <div class="pill" id="hud-hp">HP 100%</div>
-  </div>
-
-  <div id="top-actions">
-    <button class="mini-btn" id="btn-beam">ФАРИ: ДАЛЬНІ</button>
-    <button class="mini-btn" id="btn-horn">СИГНАЛ</button>
-    <button class="mini-btn" id="btn-audio">ЗВУК: ВКЛ</button>
-  </div>
-
-  <div id="qte">
-    <div id="qte-title">НЕБЕЗПЕКА!</div>
-    <div id="qte-hint" style="font-size:12px;">Тисни ГАЛЬМО або КЕРМО</div>
-    <div id="qte-bar-wrap"><div id="qte-bar"></div></div>
-  </div>
-
-  <div id="controls">
-    <div class="group">
-      <button class="pad" id="left">◀</button>
-      <button class="pad" id="right">▶</button>
+    <div id="hud">
+      <div class="pill amber" id="h-spd">0 км/год · G1</div>
+      <div class="pill cyan" id="h-lane">Смуга 0.00 · 0.00 км</div>
+      <div class="pill" id="h-brk">Гальмо: 0 м</div>
+      <div class="pill" id="h-hp">HP 100%</div>
     </div>
-    <div class="group">
-      <button class="pad" id="brake">■</button>
-      <button class="pad" id="gas">▲</button>
-    </div>
-  </div>
+    <div id="dbg">IMG ERR: 0 · TICK: 0</div>
 
-  <div id="start-overlay">
-    <h1 style="font-size:24px;">NIGHT FOREST POV</h1>
-    <p style="font-size:14px;max-width:380px;line-height:1.45;">
-      Інтерактивний нічний драйв на кадрах. Тримай швидкість, вписуйся в повороти та реагуй на перешкоди й зустрічні фари.
-    </p>
-    <button id="start-btn">ПОЇХАЛИ</button>
-    <div id="status">Перевірка кадрів...</div>
+    <div id="controls">
+      <div class="grp">
+        <button class="pad" id="left">◀</button>
+        <button class="pad" id="right">▶</button>
+      </div>
+      <div class="grp">
+        <button class="pad" id="brake">ГАЛЬМО</button>
+        <button class="pad" id="gas">ГАЗ</button>
+      </div>
+    </div>
+
+    <div id="start">
+      <h2>NIGHT FOREST POV</h2>
+      <p style="font-size:13px;max-width:380px;">Тримай ГАЗ, вписуйся в смугу, гаси швидкість перед перешкодою.</p>
+      <button id="go">СТАРТ</button>
+    </div>
   </div>
 </div>
 
 <script>
-const SCENES = ['straight', 'left', 'right', 'hazard', 'oncoming', 'fog'];
-const layers = {};
-const loaded = {};
+const SCENES = ['straight','left','right','hazard','oncoming','fog'];
+const imgs = Object.fromEntries(SCENES.map(s => [s, document.getElementById('img-' + s)]));
+let imgErr = 0, ticks = 0;
+SCENES.forEach(s => imgs[s].addEventListener('error', () => { imgErr++; }));
 
-function makeFallbackDataUrl(label, accent) {
-  const c = document.createElement('canvas');
-  c.width = 1280; c.height = 720;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0E1116';
-  ctx.fillRect(0, 0, c.width, c.height);
-  const grad = ctx.createLinearGradient(0, 320, 0, 720);
-  grad.addColorStop(0, '#161d29');
-  grad.addColorStop(1, '#080a0e');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 320, c.width, 400);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
-  ctx.fillStyle = '#E6E1D6';
-  ctx.font = 'bold 42px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText('NO ASSET: ' + label.toUpperCase(), c.width / 2, c.height / 2);
-  return c.toDataURL('image/jpeg', 0.7);
+const canvas = document.getElementById('phys-canvas');
+const ctx = canvas.getContext('2d');
+function resize() {
+  const r = document.getElementById('stage').getBoundingClientRect();
+  canvas.width = Math.max(1, Math.floor(r.width));
+  canvas.height = Math.max(1, Math.floor(r.height));
 }
+addEventListener('resize', resize);
+resize();
 
-async function initAssets() {
-  let okCount = 0;
-  await Promise.all(SCENES.map(name => new Promise(resolve => {
-    const img = document.getElementById('img-' + name);
-    layers[name] = img;
-    const url = `./assets/${name}.jpg?v=${Date.now()}`;
-    img.onload = () => { loaded[name] = true; okCount++; resolve(); };
-    img.onerror = () => {
-      loaded[name] = false;
-      img.src = makeFallbackDataUrl(name, name === 'hazard' ? '#FF7A1A' : '#2DA8FF');
-      resolve();
-    };
-    img.src = url;
-  })));
-  document.getElementById('status').textContent =
-    `Завантажено кадрів із ./assets/: ${okCount}/${SCENES.length}. Керування: WASD/Стрілки або кнопки.`;
-}
-
-// Web Audio синтезатор (двигун + дощ + сигнал)
-let audioCtx = null, engineOsc = null, engineGain = null, audioEnabled = true;
-function initAudio() {
-  if (audioCtx) return;
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  audioCtx = new Ctx();
-  engineOsc = audioCtx.createOscillator();
-  engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 48;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 180;
-  engineGain = audioCtx.createGain();
-  engineGain.gain.value = 0.0;
-  engineOsc.connect(filter).connect(engineGain).connect(audioCtx.destination);
-  engineOsc.start();
-
-  // Шум дощу
-  const bufSize = audioCtx.sampleRate * 2;
-  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
-  const noise = audioCtx.createBufferSource();
-  noise.buffer = buf; noise.loop = true;
-  const rainFilter = audioCtx.createBiquadFilter();
-  rainFilter.type = 'bandpass'; rainFilter.frequency.value = 1400;
-  const rainGain = audioCtx.createGain();
-  rainGain.gain.value = 0.035;
-  noise.connect(rainFilter).connect(rainGain).connect(audioCtx.destination);
-  noise.start();
-}
-function playHorn() {
-  if (!audioCtx || !audioEnabled) return;
-  const o = audioCtx.createOscillator();
-  const g = audioCtx.createGain();
-  o.type = 'square'; o.frequency.value = 390;
-  g.gain.value = 0.07;
-  o.connect(g).connect(audioCtx.destination);
-  o.start(); o.stop(audioCtx.currentTime + 0.28);
-}
-
-// Ігровий стан
-const state = {
-  running: false, speed: 0, dist: 0, score: 0, combo: 1, hp: 100,
-  highBeam: true, scene: 'straight', sceneTimer: 0,
-  qte: null, // { type: 'hazard'|'oncoming', left: 1, max: 1 }
-  steerOffset: 0, shake: 0
-};
-const input = { left: false, right: false, gas: false, brake: false };
-
-function bindInput(id, key) {
+const inp = { left:false, right:false, gas:false, brake:false };
+function bind(id, k) {
   const el = document.getElementById(id);
-  const on = e => { e.preventDefault(); input[key] = true; el.classList.add('on'); };
-  const off = e => { e.preventDefault(); input[key] = false; el.classList.remove('on'); };
+  const on = e => { e.preventDefault(); inp[k]=true; el.classList.add('on'); };
+  const off = e => { e.preventDefault(); inp[k]=false; el.classList.remove('on'); };
   el.addEventListener('pointerdown', on);
-  el.addEventListener('pointerup', off);
-  el.addEventListener('pointerleave', off);
-  el.addEventListener('pointercancel', off);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, off));
 }
-bindInput('left', 'left'); bindInput('right', 'right');
-bindInput('gas', 'gas'); bindInput('brake', 'brake');
-
-window.addEventListener('keydown', e => {
-  if (['ArrowLeft','KeyA'].includes(e.code)) input.left = true;
-  if (['ArrowRight','KeyD'].includes(e.code)) input.right = true;
-  if (['ArrowUp','KeyW'].includes(e.code)) input.gas = true;
-  if (['ArrowDown','KeyS'].includes(e.code)) input.brake = true;
-  if (e.code === 'KeyH') playHorn();
-  if (e.code === 'KeyF') toggleBeam();
+['left','right','gas','brake'].forEach(k => bind(k, k));
+addEventListener('keydown', e => {
+  if (e.code==='ArrowLeft'||e.code==='KeyA') inp.left=true;
+  if (e.code==='ArrowRight'||e.code==='KeyD') inp.right=true;
+  if (e.code==='ArrowUp'||e.code==='KeyW') inp.gas=true;
+  if (e.code==='ArrowDown'||e.code==='KeyS') inp.brake=true;
 });
-window.addEventListener('keyup', e => {
-  if (['ArrowLeft','KeyA'].includes(e.code)) input.left = false;
-  if (['ArrowRight','KeyD'].includes(e.code)) input.right = false;
-  if (['ArrowUp','KeyW'].includes(e.code)) input.gas = false;
-  if (['ArrowDown','KeyS'].includes(e.code)) input.brake = false;
+addEventListener('keyup', e => {
+  if (e.code==='ArrowLeft'||e.code==='KeyA') inp.left=false;
+  if (e.code==='ArrowRight'||e.code==='KeyD') inp.right=false;
+  if (e.code==='ArrowUp'||e.code==='KeyW') inp.gas=false;
+  if (e.code==='ArrowDown'||e.code==='KeyS') inp.brake=false;
 });
 
-function toggleBeam() {
-  state.highBeam = !state.highBeam;
-  document.getElementById('btn-beam').textContent = 'ФАРИ: ' + (state.highBeam ? 'ДАЛЬНІ' : 'БЛИЖНІ');
-  document.getElementById('beam-overlay').style.opacity = state.highBeam ? '0.52' : '0.24';
-}
-document.getElementById('btn-beam').onclick = toggleBeam;
-document.getElementById('btn-horn').onclick = playHorn;
-document.getElementById('btn-audio').onclick = () => {
-  audioEnabled = !audioEnabled;
-  document.getElementById('btn-audio').textContent = 'ЗВУК: ' + (audioEnabled ? 'ВКЛ' : 'ВИМК');
-  if (!audioEnabled && engineGain) engineGain.gain.value = 0;
+const car = {
+  running:false, v:0, gear:1, lane:0, latV:0, slip:0, hp:100, dist:0,
+  curve:0, targetCurve:0, timer:0, hazardDist:0, scene:'straight'
 };
+const GEAR_MAX = [0, 14, 24, 34, 44, 56];
 
 function setScene(name) {
-  if (state.scene === name) return;
-  state.scene = name;
-  SCENES.forEach(s => layers[s].classList.toggle('active', s === name));
+  if (car.scene === name) return;
+  car.scene = name;
+  SCENES.forEach(s => imgs[s].classList.toggle('active', s === name));
 }
 
-function triggerQTE(type) {
-  state.qte = { type, left: 2.6, max: 2.6 };
-  setScene(type);
-  const qteEl = document.getElementById('qte');
-  document.getElementById('qte-title').textContent =
-    type === 'hazard' ? 'ПЕРЕШКОДА! ТИСНИ ГАЛЬМО' : 'ЗУСТРІЧНІ ФАРИ! ТРИМАЙ КЕРМО';
-  qteEl.classList.add('show');
-}
-
-function resolveQTE(success) {
-  const qteEl = document.getElementById('qte');
-  qteEl.classList.remove('show');
-  const flash = document.getElementById('flash');
-  if (success) {
-    state.score += 250 * state.combo;
-    state.combo = Math.min(5, state.combo + 1);
-    flash.style.background = 'rgba(45,168,255,0.22)';
-  } else {
-    state.hp = Math.max(0, state.hp - 25);
-    state.combo = 1;
-    state.shake = 14;
-    state.speed *= 0.45;
-    flash.style.background = 'rgba(255,122,26,0.45)';
-  }
-  flash.style.opacity = '1';
-  setTimeout(() => flash.style.opacity = '0', 180);
-  state.qte = null;
-  state.sceneTimer = 2.4;
-}
-
-let lastT = performance.now();
+let prev = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000);
-  lastT = now;
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+  ticks++;
 
-  if (state.running) {
-    // Швидкість
-    if (input.gas) state.speed = Math.min(165, state.speed + 52 * dt);
-    else if (input.brake) state.speed = Math.max(0, state.speed - 95 * dt);
-    else state.speed = Math.max(0, state.speed - 14 * dt);
+  if (car.running) {
+    car.gear = 1;
+    for (let g = 1; g < GEAR_MAX.length; g++) if (car.v > GEAR_MAX[g-1]*0.82) car.gear = g;
 
-    // Кермо
-    const steer = (input.left ? -1 : 0) + (input.right ? 1 : 0);
-    state.steerOffset += (steer * 28 - state.steerOffset) * Math.min(1, dt * 6);
+    const thrust = inp.gas ? (13 - car.gear*1.1) : 0;
+    const drag = 0.0032*car.v*car.v + 0.35*car.v;
+    const brake = inp.brake ? 21 : 0;
+    car.v = Math.max(0, Math.min(58, car.v + (thrust - brake - drag)*dt));
 
-    // Дистанція і очки
-    const vMs = state.speed / 3.6;
-    state.dist += (vMs * dt) / 1000;
-    state.score += state.speed * dt * 0.4 * state.combo;
-
-    // Зміна сцен та подій
-    state.sceneTimer -= dt;
-    if (!state.qte && state.sceneTimer <= 0 && state.speed > 25) {
+    car.timer -= dt;
+    if (car.timer <= 0) {
+      car.timer = 2.4 + Math.random()*2.2;
       const r = Math.random();
-      if (r < 0.16) triggerQTE('hazard');
-      else if (r < 0.30) triggerQTE('oncoming');
-      else if (r < 0.46) { setScene('left'); state.sceneTimer = 3.2; }
-      else if (r < 0.62) { setScene('right'); state.sceneTimer = 3.2; }
-      else if (r < 0.74) { setScene('fog'); state.sceneTimer = 3.6; }
-      else { setScene('straight'); state.sceneTimer = 3.0; }
+      if (r < 0.22) car.targetCurve = -0.6;
+      else if (r < 0.44) car.targetCurve = 0.6;
+      else if (r < 0.58) car.targetCurve = 0.1;
+      else car.targetCurve = 0;
+      if (car.hazardDist <= 0 && car.v > 12 && Math.random() < 0.32) car.hazardDist = 115;
+    }
+    car.curve += (car.targetCurve - car.curve)*Math.min(1, dt*1.5);
+
+    const steer = (inp.right?1:0) - (inp.left?1:0);
+    const latTarget = steer*1.7*Math.min(1, car.v/12) - car.curve*Math.min(1, car.v/14)*0.9;
+    car.slip = Math.abs(car.latV - latTarget);
+    car.latV += (latTarget - car.latV)*Math.min(1, dt*5);
+    car.lane += car.latV*dt;
+
+    if (Math.abs(car.lane) > 1.3) {
+      car.lane = Math.sign(car.lane)*1.3;
+      car.v *= 0.85;
+      car.hp = Math.max(0, car.hp - 20*dt);
     }
 
-    // Перевірка реакції на QTE
-    if (state.qte) {
-      state.qte.left -= dt;
-      document.getElementById('qte-bar').style.width =
-        Math.max(0, (state.qte.left / state.qte.max) * 100) + '%';
-      const ok = state.qte.type === 'hazard'
-        ? (input.brake || state.speed < 45)
-        : (!state.highBeam || Math.abs(steer) > 0);
-      if (ok) resolveQTE(true);
-      else if (state.qte.left <= 0) resolveQTE(false);
+    car.dist += (car.v*dt)/1000;
+    if (car.hazardDist > 0) {
+      car.hazardDist -= car.v*dt;
+      if (car.hazardDist <= 0) {
+        if (car.v > 12) { car.hp = Math.max(0, car.hp - 30); car.v *= 0.4; }
+        car.hazardDist = 0;
+      }
     }
 
-    // Динаміка кадру
-    state.shake = Math.max(0, state.shake - 35 * dt);
-    const zoom = 1.0 + (state.speed / 165) * 0.08;
-    const jx = (Math.random() - 0.5) * state.shake;
-    const jy = (Math.random() - 0.5) * state.shake;
-    const rot = -steer * (1.2 + state.speed * 0.015);
-    const layer = layers[state.scene];
-    layer.style.transform = `translate(${-state.steerOffset + jx}px, ${jy}px) scale(${zoom}) rotate(${rot}deg)`;
-    layer.style.filter = state.scene === 'fog'
-      ? 'contrast(0.88) brightness(0.92) blur(1.2px)'
-      : `contrast(1.06) brightness(${0.85 + (state.speed / 165) * 0.25})`;
+    if (car.hazardDist > 0 && car.hazardDist < 75) setScene('hazard');
+    else if (car.curve < -0.25) setScene('left');
+    else if (car.curve > 0.25) setScene('right');
+    else if (Math.abs(car.curve) > 0.05 && Math.abs(car.curve) <= 0.25) setScene('fog');
+    else setScene('straight');
 
-    // Звук двигуна
-    if (audioCtx && audioEnabled && engineOsc && engineGain) {
-      engineOsc.frequency.setTargetAtTime(42 + state.speed * 1.15, now / 1000, 0.08);
-      engineGain.gain.setTargetAtTime(0.02 + (state.speed / 165) * 0.09, now / 1000, 0.08);
-    }
+    const zoom = 1 + (car.v/58)*0.1;
+    const tx = -car.lane*45;
+    const ty = inp.brake ? -4 : (inp.gas ? 3 : 0);
+    imgs[car.scene].style.transform = `translate(${tx}px,${ty}px) scale(${zoom}) rotate(${-car.latV*2.2}deg)`;
+  }
 
-    // HUD
-    document.getElementById('hud-speed').textContent = Math.round(state.speed) + ' км/год';
-    document.getElementById('hud-dist').textContent = state.dist.toFixed(1) + ' км';
-    document.getElementById('hud-score').textContent = Math.round(state.score) + ' pts · x' + state.combo;
-    document.getElementById('hud-hp').textContent = 'HP ' + state.hp + '%';
+  // Малюємо фізичний шар (коридор смуги, гальмівний вектор, тахометр)
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const w = canvas.width, h = canvas.height;
+  const cx = w*0.5 - car.lane*110;
+  ctx.strokeStyle = car.slip > 0.7 ? 'rgba(255,122,26,0.75)' : 'rgba(45,168,255,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx, h*0.55); ctx.lineTo(w*0.22 - car.lane*60, h*0.95);
+  ctx.moveTo(cx, h*0.55); ctx.lineTo(w*0.78 - car.lane*60, h*0.95);
+  ctx.stroke();
 
-    if (state.hp <= 0) {
-      state.running = false;
-      document.getElementById('status').textContent =
-        `Аварія! Дистанція: ${state.dist.toFixed(2)} км · Рахунок: ${Math.round(state.score)}`;
-      document.getElementById('start-btn').textContent = 'ЩЕ РАЗ';
-      state.hp = 100; state.speed = 0; state.dist = 0; state.score = 0; state.combo = 1;
-      document.getElementById('start-overlay').style.display = 'flex';
-    }
+  if (car.hazardDist > 0) {
+    const ratio = Math.max(0, Math.min(1, 1 - car.hazardDist/115));
+    const r = 14 + ratio*48;
+    ctx.strokeStyle = '#FF7A1A';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, h*0.55 + ratio*h*0.25, r, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  const stopDist = (car.v*car.v)/(2*21);
+  document.getElementById('h-spd').textContent = `${Math.round(car.v*3.6)} км/год · G${car.gear}`;
+  document.getElementById('h-lane').textContent = `Смуга ${car.lane.toFixed(2)} · ${car.dist.toFixed(2)} км`;
+  document.getElementById('h-brk').textContent = `Гальмо: ${stopDist.toFixed(0)} м`;
+  document.getElementById('h-hp').textContent = `HP ${Math.round(car.hp)}%`;
+  document.getElementById('dbg').textContent = `IMG ERR: ${imgErr} · TICK: ${ticks} · V: ${car.v.toFixed(1)}m/s`;
+
+  if (car.running && car.hp <= 0) {
+    car.running = false;
+    car.hp = 100; car.v = 0; car.lane = 0; car.latV = 0; car.dist = 0; car.hazardDist = 0;
+    document.getElementById('start').style.display = 'flex';
   }
   requestAnimationFrame(loop);
 }
 
-document.getElementById('start-btn').onclick = async () => {
-  initAudio();
-  if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
-  state.running = true;
-  state.sceneTimer = 2.5;
-  document.getElementById('start-overlay').style.display = 'none';
+document.getElementById('go').onclick = () => {
+  car.running = true;
+  document.getElementById('start').style.display = 'none';
 };
-
-initAssets();
 requestAnimationFrame(loop);
 </script>
 </body>
