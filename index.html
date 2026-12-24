@@ -3,258 +3,221 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Night Forest POV — Physics Fix</title>
+<title>Night Forest POV — Live Road Engine</title>
 <style>
-  :root { --bg:#0E1116; --beam:#E6E1D6; --amber:#FF7A1A; --cyan:#2DA8FF; }
+  :root { --bg:#0b0e13; --fg:#ece7dc; --amber:#ff7a1a; --cyan:#2da8ff; }
   * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
-  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--beam); font-family:system-ui,sans-serif; }
-
-  #rot-wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); }
-  #stage { position:relative; width:100%; height:100%; overflow:hidden; }
-  @media (orientation: portrait) {
-    #stage { width:100vh; height:100vw; transform:rotate(90deg); transform-origin:center center; }
-  }
-
-  .layer {
-    position:absolute; inset:-10%; width:120%; height:120%;
-    object-fit:cover; opacity:0; transition:opacity 0.16s linear;
-    pointer-events:none; z-index:1;
-  }
-  .layer.active { opacity:1; }
-
-  #phys-canvas {
-    position:absolute; inset:0; width:100%; height:100%;
-    z-index:4; pointer-events:none;
-  }
-
-  #hud {
-    position:absolute; top:10px; left:14px; right:14px; z-index:15;
-    display:flex; gap:8px; flex-wrap:wrap; pointer-events:none;
-  }
-  .pill {
-    background:rgba(14,17,22,0.82); border:1px solid rgba(230,225,214,0.25);
-    border-radius:8px; padding:5px 9px; font-size:12px; font-weight:800;
-  }
-  .amber { color:var(--amber); border-color:rgba(255,122,26,0.65); }
-  .cyan { color:var(--cyan); border-color:rgba(45,168,255,0.65); }
-
-  #dbg {
-    position:absolute; top:44px; left:14px; z-index:15;
-    font-size:11px; color:#9aa4b2; background:rgba(14,17,22,0.75);
-    padding:3px 7px; border-radius:6px; pointer-events:none;
-  }
-
-  #controls {
-    position:absolute; bottom:14px; left:16px; right:16px; z-index:25;
-    display:flex; justify-content:space-between; align-items:flex-end;
-  }
-  .grp { display:flex; gap:12px; }
-  .pad {
-    width:72px; height:72px; border-radius:50%;
-    background:rgba(14,17,22,0.8); border:2px solid rgba(230,225,214,0.4);
-    color:var(--beam); font-size:20px; font-weight:900; touch-action:none; cursor:pointer;
-  }
-  .pad.on { transform:scale(0.92); background:rgba(45,168,255,0.3); border-color:var(--cyan); }
-  #gas { border-radius:18px; width:86px; border-color:var(--cyan); color:var(--cyan); }
-  #brake { border-radius:18px; width:76px; border-color:var(--amber); color:var(--amber); }
-
-  #start {
-    position:absolute; inset:0; z-index:40; background:rgba(14,17,22,0.92);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center;
-  }
-  #go { background:var(--amber); color:#0E1116; border:none; border-radius:12px; padding:13px 28px; font-weight:900; font-size:16px; cursor:pointer; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
+  #app { position:relative; width:100vw; height:100vh; overflow:hidden; background:#07090d; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
+  .tag { background:rgba(11,14,19,0.78); border:1px solid rgba(236,231,220,0.22); border-radius:8px; padding:4px 8px; font-size:12px; font-weight:800; }
+  .amber { color:var(--amber); border-color:rgba(255,122,26,0.6); }
+  .cyan { color:var(--cyan); border-color:rgba(45,168,255,0.6); }
+  #controls { position:fixed; bottom:12px; left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; }
+  .row { display:flex; gap:10px; }
+  button.ctrl { min-width:68px; height:64px; border-radius:16px; background:rgba(11,14,19,0.82); border:2px solid rgba(236,231,220,0.35); color:var(--fg); font-size:16px; font-weight:900; touch-action:none; cursor:pointer; }
+  button.ctrl.active { transform:scale(0.94); background:rgba(45,168,255,0.28); border-color:var(--cyan); }
+  #gas { border-color:var(--cyan); color:var(--cyan); width:88px; }
+  #brake { border-color:var(--amber); color:var(--amber); width:84px; }
+  #gearBtn { width:64px; font-size:13px; }
+  #start { position:fixed; inset:0; z-index:40; background:rgba(11,14,19,0.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
+  #go { background:var(--amber); color:#0b0e13; border:none; border-radius:12px; padding:14px 30px; font-size:16px; font-weight:900; cursor:pointer; }
 </style>
 </head>
 <body>
-<div id="rot-wrap">
-  <div id="stage">
-    <img id="img-straight" class="layer active" src="./assets/straight.jpg" alt="">
-    <img id="img-left" class="layer" src="./assets/left.jpg" alt="">
-    <img id="img-right" class="layer" src="./assets/right.jpg" alt="">
-    <img id="img-hazard" class="layer" src="./assets/hazard.jpg" alt="">
-    <img id="img-oncoming" class="layer" src="./assets/oncoming.jpg" alt="">
-    <img id="img-fog" class="layer" src="./assets/fog.jpg" alt="">
-
-    <canvas id="phys-canvas"></canvas>
-
-    <div id="hud">
-      <div class="pill amber" id="h-spd">0 км/год · G1</div>
-      <div class="pill cyan" id="h-lane">Смуга 0.00 · 0.00 км</div>
-      <div class="pill" id="h-brk">Гальмо: 0 м</div>
-      <div class="pill" id="h-hp">HP 100%</div>
+<div id="app">
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <div class="tag amber" id="t-spd">0 км/год · G1</div>
+    <div class="tag cyan" id="t-road">Зміщення 0.00 · 0.00 км</div>
+    <div class="tag" id="t-grip">Зчеплення 100% · Гальмо 0м</div>
+    <div class="tag" id="t-dbg">ERR 0 · FPS 0</div>
+  </div>
+  <div id="controls">
+    <div class="row">
+      <button class="ctrl" id="left">◀</button>
+      <button class="ctrl" id="right">▶</button>
     </div>
-    <div id="dbg">IMG ERR: 0 · TICK: 0</div>
-
-    <div id="controls">
-      <div class="grp">
-        <button class="pad" id="left">◀</button>
-        <button class="pad" id="right">▶</button>
-      </div>
-      <div class="grp">
-        <button class="pad" id="brake">ГАЛЬМО</button>
-        <button class="pad" id="gas">ГАЗ</button>
-      </div>
-    </div>
-
-    <div id="start">
-      <h2>NIGHT FOREST POV</h2>
-      <p style="font-size:13px;max-width:380px;">Тримай ГАЗ, вписуйся в смугу, гаси швидкість перед перешкодою.</p>
-      <button id="go">СТАРТ</button>
+    <div class="row">
+      <button class="ctrl" id="gearBtn">AUTO</button>
+      <button class="ctrl" id="brake">ГАЛЬМО</button>
+      <button class="ctrl" id="gas">ГАЗ</button>
     </div>
   </div>
+  <div id="start">
+    <h1>NIGHT FOREST POV</h1>
+    <p style="max-width:420px;font-size:14px;opacity:.88;">Рух смугами в перспективі, вигин дороги в поворотах, мокрий знос і гальмівний шлях.</p>
+    <button id="go">ПОЇХАЛИ</button>
+  </div>
 </div>
-
 <script>
-const SCENES = ['straight','left','right','hazard','oncoming','fog'];
-const imgs = Object.fromEntries(SCENES.map(s => [s, document.getElementById('img-' + s)]));
-let imgErr = 0, ticks = 0;
-SCENES.forEach(s => imgs[s].addEventListener('error', () => { imgErr++; }));
-
-const canvas = document.getElementById('phys-canvas');
+const NAMES = ['straight','left','right','hazard','oncoming','fog'];
+const imgs = {};
+let imgErr = 0;
+for (const n of NAMES) {
+  const im = new Image();
+  im.src = `./assets/${n}.jpg`;
+  im.onerror = () => { imgErr++; };
+  imgs[n] = im;
+}
+const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
 function resize() {
-  const r = document.getElementById('stage').getBoundingClientRect();
-  canvas.width = Math.max(1, Math.floor(r.width));
-  canvas.height = Math.max(1, Math.floor(r.height));
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 addEventListener('resize', resize);
 resize();
-
 const inp = { left:false, right:false, gas:false, brake:false };
-function bind(id, k) {
+let manualGear = 0;
+function bindHold(id, key) {
   const el = document.getElementById(id);
-  const on = e => { e.preventDefault(); inp[k]=true; el.classList.add('on'); };
-  const off = e => { e.preventDefault(); inp[k]=false; el.classList.remove('on'); };
-  el.addEventListener('pointerdown', on);
-  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, off));
+  const down = e => { e.preventDefault(); inp[key] = true; el.classList.add('active'); };
+  const up = e => { e.preventDefault(); inp[key] = false; el.classList.remove('active'); };
+  el.addEventListener('pointerdown', down);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, up));
 }
-['left','right','gas','brake'].forEach(k => bind(k, k));
-addEventListener('keydown', e => {
-  if (e.code==='ArrowLeft'||e.code==='KeyA') inp.left=true;
-  if (e.code==='ArrowRight'||e.code==='KeyD') inp.right=true;
-  if (e.code==='ArrowUp'||e.code==='KeyW') inp.gas=true;
-  if (e.code==='ArrowDown'||e.code==='KeyS') inp.brake=true;
-});
-addEventListener('keyup', e => {
-  if (e.code==='ArrowLeft'||e.code==='KeyA') inp.left=false;
-  if (e.code==='ArrowRight'||e.code==='KeyD') inp.right=false;
-  if (e.code==='ArrowUp'||e.code==='KeyW') inp.gas=false;
-  if (e.code==='ArrowDown'||e.code==='KeyS') inp.brake=false;
-});
-
-const car = {
-  running:false, v:0, gear:1, lane:0, latV:0, slip:0, hp:100, dist:0,
-  curve:0, targetCurve:0, timer:0, hazardDist:0, scene:'straight'
+['left','right','gas','brake'].forEach(k => bindHold(k, k));
+document.getElementById('gearBtn').onclick = () => {
+  manualGear = (manualGear + 1) % 6;
+  document.getElementById('gearBtn').textContent = manualGear === 0 ? 'AUTO' : `G${manualGear}`;
 };
-const GEAR_MAX = [0, 14, 24, 34, 44, 56];
-
-function setScene(name) {
-  if (car.scene === name) return;
-  car.scene = name;
-  SCENES.forEach(s => imgs[s].classList.toggle('active', s === name));
+const car = {
+  running:false, v:0, gear:1, rpm:900, offset:0, steerAngle:0, latVel:0, drift:0,
+  roadCurve:0, targetCurve:0, curveTimer:0, scroll:0, dist:0, wetGrip:0.78, hp:100,
+  hazardPos:0, hazardLane:0, scene:'straight'
+};
+const GEAR_SPEED = [0, 13, 22, 31, 41, 55];
+function pickScene() {
+  if (car.hazardPos > 0 && car.hazardPos < 65) return 'hazard';
+  if (car.roadCurve < -0.35) return 'left';
+  if (car.roadCurve > 0.35) return 'right';
+  if (Math.abs(car.roadCurve) > 0.12) return 'fog';
+  return 'straight';
 }
-
-let prev = performance.now();
-function loop(now) {
-  const dt = Math.min(0.05, (now - prev) / 1000);
-  prev = now;
-  ticks++;
-
+let last = performance.now(), fpsAcc = 0, fpsFrames = 0, fpsVal = 0;
+function step(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5) { fpsVal = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
   if (car.running) {
-    car.gear = 1;
-    for (let g = 1; g < GEAR_MAX.length; g++) if (car.v > GEAR_MAX[g-1]*0.82) car.gear = g;
-
-    const thrust = inp.gas ? (13 - car.gear*1.1) : 0;
-    const drag = 0.0032*car.v*car.v + 0.35*car.v;
-    const brake = inp.brake ? 21 : 0;
-    car.v = Math.max(0, Math.min(58, car.v + (thrust - brake - drag)*dt));
-
-    car.timer -= dt;
-    if (car.timer <= 0) {
-      car.timer = 2.4 + Math.random()*2.2;
-      const r = Math.random();
-      if (r < 0.22) car.targetCurve = -0.6;
-      else if (r < 0.44) car.targetCurve = 0.6;
-      else if (r < 0.58) car.targetCurve = 0.1;
-      else car.targetCurve = 0;
-      if (car.hazardDist <= 0 && car.v > 12 && Math.random() < 0.32) car.hazardDist = 115;
-    }
-    car.curve += (car.targetCurve - car.curve)*Math.min(1, dt*1.5);
-
-    const steer = (inp.right?1:0) - (inp.left?1:0);
-    const latTarget = steer*1.7*Math.min(1, car.v/12) - car.curve*Math.min(1, car.v/14)*0.9;
-    car.slip = Math.abs(car.latV - latTarget);
-    car.latV += (latTarget - car.latV)*Math.min(1, dt*5);
-    car.lane += car.latV*dt;
-
-    if (Math.abs(car.lane) > 1.3) {
-      car.lane = Math.sign(car.lane)*1.3;
-      car.v *= 0.85;
-      car.hp = Math.max(0, car.hp - 20*dt);
-    }
-
-    car.dist += (car.v*dt)/1000;
-    if (car.hazardDist > 0) {
-      car.hazardDist -= car.v*dt;
-      if (car.hazardDist <= 0) {
-        if (car.v > 12) { car.hp = Math.max(0, car.hp - 30); car.v *= 0.4; }
-        car.hazardDist = 0;
+    if (manualGear === 0) {
+      car.gear = 1;
+      for (let g = 1; g < GEAR_SPEED.length; g++) if (car.v > GEAR_SPEED[g-1]*0.78) car.gear = g;
+    } else car.gear = manualGear;
+    const ratio = Math.min(1.2, car.v / Math.max(1, GEAR_SPEED[car.gear]));
+    car.rpm = Math.round(950 + (inp.gas ? 5200 : 1200) * Math.min(1, ratio));
+    const engineForce = inp.gas ? (14.5 - car.gear * 1.35) * (ratio > 1.05 ? 0.25 : 1) : 0;
+    const brakeForce = inp.brake ? 22 * car.wetGrip : 0;
+    const drag = 0.004 * car.v * car.v + 0.32 * car.v;
+    car.v = Math.max(0, Math.min(60, car.v + (engineForce - brakeForce - drag) * dt));
+    car.curveTimer -= dt;
+    if (car.curveTimer <= 0) {
+      car.curveTimer = 2.2 + Math.random() * 2.5;
+      const options = [-0.9, -0.55, 0, 0.55, 0.9, 0.2];
+      car.targetCurve = options[Math.floor(Math.random() * options.length)];
+      if (car.hazardPos <= 0 && car.v > 10 && Math.random() < 0.35) {
+        car.hazardPos = 130;
+        car.hazardLane = (Math.random() - 0.5) * 1.1;
       }
     }
-
-    if (car.hazardDist > 0 && car.hazardDist < 75) setScene('hazard');
-    else if (car.curve < -0.25) setScene('left');
-    else if (car.curve > 0.25) setScene('right');
-    else if (Math.abs(car.curve) > 0.05 && Math.abs(car.curve) <= 0.25) setScene('fog');
-    else setScene('straight');
-
-    const zoom = 1 + (car.v/58)*0.1;
-    const tx = -car.lane*45;
-    const ty = inp.brake ? -4 : (inp.gas ? 3 : 0);
-    imgs[car.scene].style.transform = `translate(${tx}px,${ty}px) scale(${zoom}) rotate(${-car.latV*2.2}deg)`;
+    car.roadCurve += (car.targetCurve - car.roadCurve) * Math.min(1, dt * 1.4);
+    const steerInput = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    car.steerAngle += (steerInput - car.steerAngle) * Math.min(1, dt * 9);
+    const speedFactor = Math.min(1, car.v / 11);
+    const targetLat = (car.steerAngle * 1.95 - car.roadCurve * 1.15) * speedFactor * car.wetGrip;
+    car.drift = Math.min(1, car.drift * 0.88 + Math.abs(targetLat - car.latVel) * 0.35);
+    car.latVel += (targetLat - car.latVel) * Math.min(1, dt * (3.2 + car.wetGrip * 3.5));
+    car.offset += car.latVel * dt;
+    if (Math.abs(car.offset) > 1.35) {
+      car.offset = Math.sign(car.offset) * 1.35;
+      car.v *= 0.84;
+      car.hp = Math.max(0, car.hp - 18 * dt);
+    }
+    car.scroll = (car.scroll + car.v * dt * 18) % 1000;
+    car.dist += (car.v * dt) / 1000;
+    if (car.hazardPos > 0) {
+      car.hazardPos -= car.v * dt;
+      if (car.hazardPos <= 0) {
+        if (Math.abs(car.offset - car.hazardLane) < 0.45 && car.v > 9) { car.hp = Math.max(0, car.hp - 28); car.v *= 0.45; }
+        car.hazardPos = 0;
+      }
+    }
+    car.scene = pickScene();
   }
-
-  // Малюємо фізичний шар (коридор смуги, гальмівний вектор, тахометр)
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  const w = canvas.width, h = canvas.height;
-  const cx = w*0.5 - car.lane*110;
-  ctx.strokeStyle = car.slip > 0.7 ? 'rgba(255,122,26,0.75)' : 'rgba(45,168,255,0.45)';
-  ctx.lineWidth = 3;
+  const bgImg = imgs[car.scene];
+  ctx.fillStyle = '#07090d';
+  ctx.fillRect(0, 0, W, H);
+  if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    ctx.drawImage(bgImg, -car.offset * 40 - car.roadCurve * 35 - W * 0.08, -car.v * 0.15 - H * 0.08, W * 1.16, H * 1.16);
+    ctx.restore();
+  }
+  const horizonY = H * 0.46;
+  const roadGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+  roadGrad.addColorStop(0, '#12161d');
+  roadGrad.addColorStop(1, '#252c38');
+  ctx.fillStyle = roadGrad;
   ctx.beginPath();
-  ctx.moveTo(cx, h*0.55); ctx.lineTo(w*0.22 - car.lane*60, h*0.95);
-  ctx.moveTo(cx, h*0.55); ctx.lineTo(w*0.78 - car.lane*60, h*0.95);
-  ctx.stroke();
-
-  if (car.hazardDist > 0) {
-    const ratio = Math.max(0, Math.min(1, 1 - car.hazardDist/115));
-    const r = 14 + ratio*48;
-    ctx.strokeStyle = '#FF7A1A';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, h*0.55 + ratio*h*0.25, r, 0, Math.PI*2);
-    ctx.stroke();
+  ctx.moveTo(W * 0.46 - car.roadCurve * 70, horizonY);
+  ctx.lineTo(W * 0.54 - car.roadCurve * 70, horizonY);
+  ctx.lineTo(W * 1.15 - car.offset * 220, H);
+  ctx.lineTo(-W * 0.15 - car.offset * 220, H);
+  ctx.closePath();
+  ctx.fill();
+  const segs = 36;
+  for (let i = segs; i >= 1; i--) {
+    const t1 = i / segs, t2 = (i - 1) / segs;
+    const p1 = Math.pow(t1, 1.8), p2 = Math.pow(t2, 1.8);
+    const y1 = horizonY + p1 * (H - horizonY), y2 = horizonY + p2 * (H - horizonY);
+    const bend1 = car.roadCurve * (1 - t1) * (1 - t1) * W * 0.38 - car.offset * p1 * W * 0.35;
+    const bend2 = car.roadCurve * (1 - t2) * (1 - t2) * W * 0.38 - car.offset * p2 * W * 0.35;
+    const hw1 = W * (0.04 + p1 * 0.48), hw2 = W * (0.04 + p2 * 0.48);
+    if (Math.floor((i + car.scroll * 0.03) % 4) < 2) {
+      ctx.strokeStyle = 'rgba(236,231,220,0.68)';
+      ctx.lineWidth = Math.max(1, p2 * 8);
+      ctx.beginPath(); ctx.moveTo(W * 0.5 + bend1, y1); ctx.lineTo(W * 0.5 + bend2, y2); ctx.stroke();
+    }
+    if (i % 3 === 0) {
+      ctx.fillStyle = 'rgba(255,122,26,0.75)';
+      const r = Math.max(2, p2 * 9);
+      ctx.fillRect(W * 0.5 + bend2 - hw2 - r, y2 - r * 2, r, r * 2);
+      ctx.fillRect(W * 0.5 + bend2 + hw2, y2 - r * 2, r, r * 2);
+    }
   }
-
-  const stopDist = (car.v*car.v)/(2*21);
-  document.getElementById('h-spd').textContent = `${Math.round(car.v*3.6)} км/год · G${car.gear}`;
-  document.getElementById('h-lane').textContent = `Смуга ${car.lane.toFixed(2)} · ${car.dist.toFixed(2)} км`;
-  document.getElementById('h-brk').textContent = `Гальмо: ${stopDist.toFixed(0)} м`;
-  document.getElementById('h-hp').textContent = `HP ${Math.round(car.hp)}%`;
-  document.getElementById('dbg').textContent = `IMG ERR: ${imgErr} · TICK: ${ticks} · V: ${car.v.toFixed(1)}m/s`;
-
+  if (car.hazardPos > 0) {
+    const z = Math.max(0.05, 1 - car.hazardPos / 130);
+    const hy = horizonY + z * z * (H - horizonY) * 0.72;
+    const hx = W * 0.5 + car.roadCurve * (1 - z) * W * 0.25 + (car.hazardLane - car.offset) * z * W * 0.28;
+    const size = 12 + z * 54;
+    ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3;
+    ctx.strokeRect(hx - size * 0.5, hy - size * 0.5, size, size);
+  }
+  ctx.save();
+  ctx.translate(W * 0.5 - car.drift * 26 * Math.sign(car.latVel || 1), H * 0.96);
+  ctx.rotate(car.steerAngle * 0.65);
+  ctx.strokeStyle = 'rgba(236,231,220,0.72)'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.arc(0, 0, Math.min(W, H) * 0.24, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+  ctx.restore();
+  const stopDist = (car.v * car.v) / (2 * 22 * car.wetGrip);
+  document.getElementById('t-spd').textContent = `${Math.round(car.v * 3.6)} км/год · G${car.gear} · ${car.rpm} rpm`;
+  document.getElementById('t-road').textContent = `Зміщення ${car.offset.toFixed(2)} · ${car.dist.toFixed(2)} км`;
+  document.getElementById('t-grip').textContent = `Зчеплення ${Math.round(car.wetGrip*100)}% · Гальмо ${stopDist.toFixed(0)}м · HP ${Math.round(car.hp)}%`;
+  document.getElementById('t-dbg').textContent = `ERR ${imgErr} · FPS ${fpsVal}`;
   if (car.running && car.hp <= 0) {
-    car.running = false;
-    car.hp = 100; car.v = 0; car.lane = 0; car.latV = 0; car.dist = 0; car.hazardDist = 0;
+    car.running = false; car.hp = 100; car.v = 0; car.offset = 0; car.dist = 0; car.hazardPos = 0;
     document.getElementById('start').style.display = 'flex';
   }
-  requestAnimationFrame(loop);
+  requestAnimationFrame(step);
 }
-
-document.getElementById('go').onclick = () => {
-  car.running = true;
-  document.getElementById('start').style.display = 'none';
-};
-requestAnimationFrame(loop);
+document.getElementById('go').onclick = () => { car.running = true; document.getElementById('start').style.display = 'none'; };
+requestAnimationFrame(step);
 </script>
 </body>
 </html>
