@@ -3,221 +3,238 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Night Forest POV — Live Road Engine</title>
+<title>Night Forest 3D POV</title>
 <style>
-  :root { --bg:#0b0e13; --fg:#ece7dc; --amber:#ff7a1a; --cyan:#2da8ff; }
   * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
-  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
-  #app { position:relative; width:100vw; height:100vh; overflow:hidden; background:#07090d; }
-  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#05070a; color:#ece7dc; font-family:system-ui,sans-serif; }
   #hud { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
-  .tag { background:rgba(11,14,19,0.78); border:1px solid rgba(236,231,220,0.22); border-radius:8px; padding:4px 8px; font-size:12px; font-weight:800; }
-  .amber { color:var(--amber); border-color:rgba(255,122,26,0.6); }
-  .cyan { color:var(--cyan); border-color:rgba(45,168,255,0.6); }
-  #controls { position:fixed; bottom:12px; left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; }
+  .pill { background:rgba(8,11,16,.78); border:1px solid rgba(236,231,220,.25); border-radius:8px; padding:5px 9px; font-size:12px; font-weight:800; }
+  .amber { color:#ff7a1a; border-color:rgba(255,122,26,.65); }
+  .cyan { color:#2da8ff; border-color:rgba(45,168,255,.65); }
+  #controls { position:fixed; bottom:14px; left:14px; right:14px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; }
   .row { display:flex; gap:10px; }
-  button.ctrl { min-width:68px; height:64px; border-radius:16px; background:rgba(11,14,19,0.82); border:2px solid rgba(236,231,220,0.35); color:var(--fg); font-size:16px; font-weight:900; touch-action:none; cursor:pointer; }
-  button.ctrl.active { transform:scale(0.94); background:rgba(45,168,255,0.28); border-color:var(--cyan); }
-  #gas { border-color:var(--cyan); color:var(--cyan); width:88px; }
-  #brake { border-color:var(--amber); color:var(--amber); width:84px; }
+  button.ctrl { min-width:66px; height:62px; border-radius:16px; background:rgba(8,11,16,.84); border:2px solid rgba(236,231,220,.35); color:#ece7dc; font-size:16px; font-weight:900; touch-action:none; cursor:pointer; }
+  button.ctrl.on { transform:scale(.94); background:rgba(45,168,255,.28); border-color:#2da8ff; }
+  #gas { border-color:#2da8ff; color:#2da8ff; width:86px; }
+  #brake { border-color:#ff7a1a; color:#ff7a1a; width:82px; }
   #gearBtn { width:64px; font-size:13px; }
-  #start { position:fixed; inset:0; z-index:40; background:rgba(11,14,19,0.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
-  #go { background:var(--amber); color:#0b0e13; border:none; border-radius:12px; padding:14px 30px; font-size:16px; font-weight:900; cursor:pointer; }
+  #start { position:fixed; inset:0; z-index:40; background:rgba(5,7,10,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:20px; }
+  #go { background:#ff7a1a; color:#05070a; border:none; border-radius:12px; padding:14px 32px; font-size:16px; font-weight:900; cursor:pointer; }
 </style>
 </head>
 <body>
-<div id="app">
-  <canvas id="view"></canvas>
-  <div id="hud">
-    <div class="tag amber" id="t-spd">0 км/год · G1</div>
-    <div class="tag cyan" id="t-road">Зміщення 0.00 · 0.00 км</div>
-    <div class="tag" id="t-grip">Зчеплення 100% · Гальмо 0м</div>
-    <div class="tag" id="t-dbg">ERR 0 · FPS 0</div>
+<div id="hud">
+  <div class="pill amber" id="p-spd">0 км/год · G1 · 900 rpm</div>
+  <div class="pill cyan" id="p-pos">Смуга 0.00 · 0.00 км</div>
+  <div class="pill" id="p-hp">HP 100% · Гальмо 0м</div>
+</div>
+<div id="controls">
+  <div class="row">
+    <button class="ctrl" id="left">◀</button>
+    <button class="ctrl" id="right">▶</button>
   </div>
-  <div id="controls">
-    <div class="row">
-      <button class="ctrl" id="left">◀</button>
-      <button class="ctrl" id="right">▶</button>
-    </div>
-    <div class="row">
-      <button class="ctrl" id="gearBtn">AUTO</button>
-      <button class="ctrl" id="brake">ГАЛЬМО</button>
-      <button class="ctrl" id="gas">ГАЗ</button>
-    </div>
-  </div>
-  <div id="start">
-    <h1>NIGHT FOREST POV</h1>
-    <p style="max-width:420px;font-size:14px;opacity:.88;">Рух смугами в перспективі, вигин дороги в поворотах, мокрий знос і гальмівний шлях.</p>
-    <button id="go">ПОЇХАЛИ</button>
+  <div class="row">
+    <button class="ctrl" id="gearBtn">AUTO</button>
+    <button class="ctrl" id="brake">ГАЛЬМО</button>
+    <button class="ctrl" id="gas">ГАЗ</button>
   </div>
 </div>
-<script>
-const NAMES = ['straight','left','right','hazard','oncoming','fog'];
-const imgs = {};
-let imgErr = 0;
-for (const n of NAMES) {
-  const im = new Image();
-  im.src = `./assets/${n}.jpg`;
-  im.onerror = () => { imgErr++; };
-  imgs[n] = im;
+<div id="start">
+  <h1>NIGHT FOREST 3D POV</h1>
+  <p style="max-width:420px;font-size:14px;opacity:.85;">Справжній 3D-рушій: дорога в перспективі, ліс, світло фар, занос і гальмівний шлях.</p>
+  <button id="go">СТАРТ</button>
+</div>
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x070a0f, 0.024);
+
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 220);
+camera.position.set(0, 1.45, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+document.body.appendChild(renderer.domElement);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+scene.add(new THREE.AmbientLight(0x1b2432, 0.8));
+const beamL = new THREE.SpotLight(0xfff1d6, 18, 95, Math.PI / 5, 0.55, 1.4);
+const beamR = new THREE.SpotLight(0xfff1d6, 18, 95, Math.PI / 5, 0.55, 1.4);
+const targetObj = new THREE.Object3D();
+scene.add(targetObj);
+beamL.position.set(-0.65, 1.0, -0.4); beamL.target = targetObj;
+beamR.position.set(0.65, 1.0, -0.4);  beamR.target = targetObj;
+scene.add(beamL, beamR);
+
+const SEG_COUNT = 180, SEG_LEN = 2.2, ROAD_W = 8.4;
+const roadGeo = new THREE.PlaneGeometry(ROAD_W, SEG_COUNT * SEG_LEN, 1, SEG_COUNT);
+roadGeo.rotateX(-Math.PI / 2);
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.35, metalness: 0.25 });
+const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+scene.add(roadMesh);
+
+const dashGeo = new THREE.BoxGeometry(0.18, 0.03, 1.2);
+const dashMat = new THREE.MeshBasicMaterial({ color: 0xe6e1d6 });
+const dashes = [];
+for (let i = 0; i < 45; i++) {
+  const m = new THREE.Mesh(dashGeo, dashMat);
+  scene.add(m); dashes.push(m);
 }
-const canvas = document.getElementById('view');
-const ctx = canvas.getContext('2d');
-let W = 0, H = 0, dpr = 1;
-function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1);
-  W = window.innerWidth; H = window.innerHeight;
-  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+const postGeo = new THREE.BoxGeometry(0.22, 1.1, 0.22);
+const postMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0x441800 });
+const posts = [];
+for (let i = 0; i < 40; i++) {
+  const l = new THREE.Mesh(postGeo, postMat);
+  const r = new THREE.Mesh(postGeo, postMat);
+  scene.add(l, r); posts.push([l, r]);
 }
-addEventListener('resize', resize);
-resize();
+
+const trunkGeo = new THREE.CylinderGeometry(0.25, 0.42, 11, 6);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x141918, roughness: 0.95 });
+const trees = [];
+for (let i = 0; i < 90; i++) {
+  const t = new THREE.Mesh(trunkGeo, trunkMat);
+  const side = i % 2 === 0 ? -1 : 1;
+  t.userData = { side, spread: 6.5 + (i % 7) * 2.4, zOff: i * 4.2 };
+  scene.add(t); trees.push(t);
+}
+
+const hazardMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(1.8, 1.2, 1.8),
+  new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0x550800 })
+);
+hazardMesh.visible = false;
+scene.add(hazardMesh);
+
 const inp = { left:false, right:false, gas:false, brake:false };
 let manualGear = 0;
-function bindHold(id, key) {
+function bind(id, k) {
   const el = document.getElementById(id);
-  const down = e => { e.preventDefault(); inp[key] = true; el.classList.add('active'); };
-  const up = e => { e.preventDefault(); inp[key] = false; el.classList.remove('active'); };
-  el.addEventListener('pointerdown', down);
-  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, up));
+  const on = e => { e.preventDefault(); inp[k] = true; el.classList.add('on'); };
+  const off = e => { e.preventDefault(); inp[k] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, off));
 }
-['left','right','gas','brake'].forEach(k => bindHold(k, k));
+['left','right','gas','brake'].forEach(k => bind(k, k));
 document.getElementById('gearBtn').onclick = () => {
   manualGear = (manualGear + 1) % 6;
   document.getElementById('gearBtn').textContent = manualGear === 0 ? 'AUTO' : `G${manualGear}`;
 };
-const car = {
-  running:false, v:0, gear:1, rpm:900, offset:0, steerAngle:0, latVel:0, drift:0,
-  roadCurve:0, targetCurve:0, curveTimer:0, scroll:0, dist:0, wetGrip:0.78, hp:100,
-  hazardPos:0, hazardLane:0, scene:'straight'
-};
-const GEAR_SPEED = [0, 13, 22, 31, 41, 55];
-function pickScene() {
-  if (car.hazardPos > 0 && car.hazardPos < 65) return 'hazard';
-  if (car.roadCurve < -0.35) return 'left';
-  if (car.roadCurve > 0.35) return 'right';
-  if (Math.abs(car.roadCurve) > 0.12) return 'fog';
-  return 'straight';
-}
-let last = performance.now(), fpsAcc = 0, fpsFrames = 0, fpsVal = 0;
-function step(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  fpsAcc += dt; fpsFrames++;
-  if (fpsAcc >= 0.5) { fpsVal = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
-  if (car.running) {
+
+const st = { running:false, v:0, gear:1, rpm:900, lane:0, latV:0, steer:0, dist:0, hp:100, curve:0, targetCurve:0, tCurve:0, zScroll:0, hazZ:0, hazLane:0 };
+const G_MAX = [0, 14, 24, 34, 45, 58];
+const curveAt = d => Math.sin(d * 0.014) * 0.55 + Math.sin(d * 0.0053) * 0.35;
+
+let prev = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+
+  if (st.running) {
     if (manualGear === 0) {
-      car.gear = 1;
-      for (let g = 1; g < GEAR_SPEED.length; g++) if (car.v > GEAR_SPEED[g-1]*0.78) car.gear = g;
-    } else car.gear = manualGear;
-    const ratio = Math.min(1.2, car.v / Math.max(1, GEAR_SPEED[car.gear]));
-    car.rpm = Math.round(950 + (inp.gas ? 5200 : 1200) * Math.min(1, ratio));
-    const engineForce = inp.gas ? (14.5 - car.gear * 1.35) * (ratio > 1.05 ? 0.25 : 1) : 0;
-    const brakeForce = inp.brake ? 22 * car.wetGrip : 0;
-    const drag = 0.004 * car.v * car.v + 0.32 * car.v;
-    car.v = Math.max(0, Math.min(60, car.v + (engineForce - brakeForce - drag) * dt));
-    car.curveTimer -= dt;
-    if (car.curveTimer <= 0) {
-      car.curveTimer = 2.2 + Math.random() * 2.5;
-      const options = [-0.9, -0.55, 0, 0.55, 0.9, 0.2];
-      car.targetCurve = options[Math.floor(Math.random() * options.length)];
-      if (car.hazardPos <= 0 && car.v > 10 && Math.random() < 0.35) {
-        car.hazardPos = 130;
-        car.hazardLane = (Math.random() - 0.5) * 1.1;
+      st.gear = 1;
+      for (let g = 1; g < G_MAX.length; g++) if (st.v > G_MAX[g-1]*0.78) st.gear = g;
+    } else st.gear = manualGear;
+
+    const ratio = Math.min(1.2, st.v / Math.max(1, G_MAX[st.gear]));
+    st.rpm = Math.round(950 + (inp.gas ? 5300 : 1100) * Math.min(1, ratio));
+
+    const acc = inp.gas ? (14 - st.gear * 1.2) * (ratio > 1.05 ? 0.25 : 1) : 0;
+    const brk = inp.brake ? 22 : 0;
+    const drag = 0.0036 * st.v * st.v + 0.3 * st.v;
+    st.v = Math.max(0, Math.min(60, st.v + (acc - brk - drag) * dt));
+
+    const steerIn = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    st.steer += (steerIn - st.steer) * Math.min(1, dt * 8);
+    const roadCurv = curveAt(st.dist + 25);
+    const latTarget = (st.steer * 6.2 - roadCurv * 3.8) * Math.min(1, st.v / 10);
+    st.latV += (latTarget - st.latV) * Math.min(1, dt * 5);
+    st.lane += st.latV * dt;
+
+    if (Math.abs(st.lane) > 3.6) {
+      st.lane = Math.sign(st.lane) * 3.6;
+      st.v *= 0.85;
+      st.hp = Math.max(0, st.hp - 18 * dt);
+    }
+
+    st.dist += st.v * dt;
+    st.zScroll = (st.zScroll + st.v * dt) % (SEG_LEN * 4);
+
+    if (st.hazZ <= 0 && st.v > 12 && Math.random() < dt * 0.14) {
+      st.hazZ = 125;
+      st.hazLane = (Math.random() - 0.5) * 5.2;
+    }
+    if (st.hazZ > 0) {
+      st.hazZ -= st.v * dt;
+      hazardMesh.visible = true;
+      hazardMesh.position.set(st.hazLane, 0.65, -st.hazZ);
+      if (st.hazZ <= 0) {
+        if (Math.abs(st.lane - st.hazLane) < 1.5 && st.v > 10) { st.hp = Math.max(0, st.hp - 28); st.v *= 0.45; }
+        hazardMesh.visible = false;
       }
     }
-    car.roadCurve += (car.targetCurve - car.roadCurve) * Math.min(1, dt * 1.4);
-    const steerInput = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    car.steerAngle += (steerInput - car.steerAngle) * Math.min(1, dt * 9);
-    const speedFactor = Math.min(1, car.v / 11);
-    const targetLat = (car.steerAngle * 1.95 - car.roadCurve * 1.15) * speedFactor * car.wetGrip;
-    car.drift = Math.min(1, car.drift * 0.88 + Math.abs(targetLat - car.latVel) * 0.35);
-    car.latVel += (targetLat - car.latVel) * Math.min(1, dt * (3.2 + car.wetGrip * 3.5));
-    car.offset += car.latVel * dt;
-    if (Math.abs(car.offset) > 1.35) {
-      car.offset = Math.sign(car.offset) * 1.35;
-      car.v *= 0.84;
-      car.hp = Math.max(0, car.hp - 18 * dt);
-    }
-    car.scroll = (car.scroll + car.v * dt * 18) % 1000;
-    car.dist += (car.v * dt) / 1000;
-    if (car.hazardPos > 0) {
-      car.hazardPos -= car.v * dt;
-      if (car.hazardPos <= 0) {
-        if (Math.abs(car.offset - car.hazardLane) < 0.45 && car.v > 9) { car.hp = Math.max(0, car.hp - 28); car.v *= 0.45; }
-        car.hazardPos = 0;
-      }
-    }
-    car.scene = pickScene();
   }
-  const bgImg = imgs[car.scene];
-  ctx.fillStyle = '#07090d';
-  ctx.fillRect(0, 0, W, H);
-  if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-    ctx.save();
-    ctx.globalAlpha = 0.34;
-    ctx.drawImage(bgImg, -car.offset * 40 - car.roadCurve * 35 - W * 0.08, -car.v * 0.15 - H * 0.08, W * 1.16, H * 1.16);
-    ctx.restore();
+
+  const pos = roadGeo.attributes.position;
+  for (let i = 0; i <= SEG_COUNT; i++) {
+    const z = -i * SEG_LEN;
+    const d = st.dist + i * SEG_LEN;
+    const bend = Math.pow(i / SEG_COUNT, 1.65) * curveAt(d) * 26;
+    const idx0 = i * 2, idx1 = i * 2 + 1;
+    pos.setX(idx0, -ROAD_W * 0.5 + bend);
+    pos.setX(idx1,  ROAD_W * 0.5 + bend);
   }
-  const horizonY = H * 0.46;
-  const roadGrad = ctx.createLinearGradient(0, horizonY, 0, H);
-  roadGrad.addColorStop(0, '#12161d');
-  roadGrad.addColorStop(1, '#252c38');
-  ctx.fillStyle = roadGrad;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.46 - car.roadCurve * 70, horizonY);
-  ctx.lineTo(W * 0.54 - car.roadCurve * 70, horizonY);
-  ctx.lineTo(W * 1.15 - car.offset * 220, H);
-  ctx.lineTo(-W * 0.15 - car.offset * 220, H);
-  ctx.closePath();
-  ctx.fill();
-  const segs = 36;
-  for (let i = segs; i >= 1; i--) {
-    const t1 = i / segs, t2 = (i - 1) / segs;
-    const p1 = Math.pow(t1, 1.8), p2 = Math.pow(t2, 1.8);
-    const y1 = horizonY + p1 * (H - horizonY), y2 = horizonY + p2 * (H - horizonY);
-    const bend1 = car.roadCurve * (1 - t1) * (1 - t1) * W * 0.38 - car.offset * p1 * W * 0.35;
-    const bend2 = car.roadCurve * (1 - t2) * (1 - t2) * W * 0.38 - car.offset * p2 * W * 0.35;
-    const hw1 = W * (0.04 + p1 * 0.48), hw2 = W * (0.04 + p2 * 0.48);
-    if (Math.floor((i + car.scroll * 0.03) % 4) < 2) {
-      ctx.strokeStyle = 'rgba(236,231,220,0.68)';
-      ctx.lineWidth = Math.max(1, p2 * 8);
-      ctx.beginPath(); ctx.moveTo(W * 0.5 + bend1, y1); ctx.lineTo(W * 0.5 + bend2, y2); ctx.stroke();
-    }
-    if (i % 3 === 0) {
-      ctx.fillStyle = 'rgba(255,122,26,0.75)';
-      const r = Math.max(2, p2 * 9);
-      ctx.fillRect(W * 0.5 + bend2 - hw2 - r, y2 - r * 2, r, r * 2);
-      ctx.fillRect(W * 0.5 + bend2 + hw2, y2 - r * 2, r, r * 2);
-    }
-  }
-  if (car.hazardPos > 0) {
-    const z = Math.max(0.05, 1 - car.hazardPos / 130);
-    const hy = horizonY + z * z * (H - horizonY) * 0.72;
-    const hx = W * 0.5 + car.roadCurve * (1 - z) * W * 0.25 + (car.hazardLane - car.offset) * z * W * 0.28;
-    const size = 12 + z * 54;
-    ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3;
-    ctx.strokeRect(hx - size * 0.5, hy - size * 0.5, size, size);
-  }
-  ctx.save();
-  ctx.translate(W * 0.5 - car.drift * 26 * Math.sign(car.latVel || 1), H * 0.96);
-  ctx.rotate(car.steerAngle * 0.65);
-  ctx.strokeStyle = 'rgba(236,231,220,0.72)'; ctx.lineWidth = 9;
-  ctx.beginPath(); ctx.arc(0, 0, Math.min(W, H) * 0.24, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
-  ctx.restore();
-  const stopDist = (car.v * car.v) / (2 * 22 * car.wetGrip);
-  document.getElementById('t-spd').textContent = `${Math.round(car.v * 3.6)} км/год · G${car.gear} · ${car.rpm} rpm`;
-  document.getElementById('t-road').textContent = `Зміщення ${car.offset.toFixed(2)} · ${car.dist.toFixed(2)} км`;
-  document.getElementById('t-grip').textContent = `Зчеплення ${Math.round(car.wetGrip*100)}% · Гальмо ${stopDist.toFixed(0)}м · HP ${Math.round(car.hp)}%`;
-  document.getElementById('t-dbg').textContent = `ERR ${imgErr} · FPS ${fpsVal}`;
-  if (car.running && car.hp <= 0) {
-    car.running = false; car.hp = 100; car.v = 0; car.offset = 0; car.dist = 0; car.hazardPos = 0;
+  pos.needsUpdate = true;
+
+  dashes.forEach((m, i) => {
+    const z = -((i * 8.2 - st.zScroll * 2.2) % (SEG_COUNT * SEG_LEN));
+    const t = Math.min(1, Math.max(0, -z / (SEG_COUNT * SEG_LEN)));
+    m.position.set(Math.pow(t, 1.65) * curveAt(st.dist - z) * 26, 0.04, z);
+  });
+
+  posts.forEach(([l, r], i) => {
+    const z = -((i * 9.0 - st.zScroll * 2.2) % (SEG_COUNT * SEG_LEN));
+    const t = Math.min(1, Math.max(0, -z / (SEG_COUNT * SEG_LEN)));
+    const bend = Math.pow(t, 1.65) * curveAt(st.dist - z) * 26;
+    l.position.set(-ROAD_W * 0.5 - 0.35 + bend, 0.55, z);
+    r.position.set( ROAD_W * 0.5 + 0.35 + bend, 0.55, z);
+  });
+
+  trees.forEach(t => {
+    const span = 378;
+    const z = -(((t.userData.zOff - st.dist * 1.15) % span + span) % span);
+    const ratio = Math.min(1, -z / span);
+    const bend = Math.pow(ratio, 1.65) * curveAt(st.dist - z) * 26;
+    t.position.set(t.userData.side * t.userData.spread + bend, 5.2, z);
+  });
+
+  camera.position.x = st.lane;
+  camera.position.y = 1.45 + Math.sin(now * 0.022) * (st.v * 0.0012);
+  camera.rotation.z = -st.latV * 0.022;
+  targetObj.position.set(curveAt(st.dist + 35) * 18 - st.lane * 0.25, 0.3, -45);
+
+  const stopM = (st.v * st.v) / (2 * 22);
+  document.getElementById('p-spd').textContent = `${Math.round(st.v * 3.6)} км/год · G${st.gear} · ${st.rpm} rpm`;
+  document.getElementById('p-pos').textContent = `Смуга ${st.lane.toFixed(2)} · ${(st.dist/1000).toFixed(2)} км`;
+  document.getElementById('p-hp').textContent = `HP ${Math.round(st.hp)}% · Гальмо ${stopM.toFixed(0)}м`;
+
+  if (st.running && st.hp <= 0) {
+    st.running = false; st.hp = 100; st.v = 0; st.lane = 0; st.dist = 0; st.hazZ = 0; hazardMesh.visible = false;
     document.getElementById('start').style.display = 'flex';
   }
-  requestAnimationFrame(step);
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
 }
-document.getElementById('go').onclick = () => { car.running = true; document.getElementById('start').style.display = 'none'; };
-requestAnimationFrame(step);
+document.getElementById('go').onclick = () => { st.running = true; document.getElementById('start').style.display = 'none'; };
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>
