@@ -91,12 +91,18 @@ resizeRain(); addEventListener('resize', resizeRain);
 
 let ac, osc, gain;
 function initAudio() {
-  if (ac) return;
-  ac = new (AudioContext || webkitAudioContext)();
-  osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 46;
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
-  gain = ac.createGain(); gain.gain.value = 0.0001;
-  osc.connect(lp); lp.connect(gain); gain.connect(ac.destination); osc.start();
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!ac) {
+      ac = new Ctx();
+      osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 46;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
+      gain = ac.createGain(); gain.gain.value = 0.0001;
+      osc.connect(lp); lp.connect(gain); gain.connect(ac.destination); osc.start();
+    }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+  } catch (_) {}
 }
 
 const inp = { left:false, right:false, gas:false, brake:false };
@@ -191,7 +197,16 @@ function tick(now) {
 
   requestAnimationFrame(tick);
 }
-document.getElementById('go').onclick = () => { initAudio(); st.running=true; document.getElementById('start').style.display='none'; };
+const goBtn = document.getElementById('go');
+function startEngine(e) {
+  if (e) e.preventDefault();
+  initAudio();
+  st.running = true;
+  const startEl = document.getElementById('start');
+  if (startEl) startEl.style.display = 'none';
+}
+goBtn.addEventListener('click', startEngine);
+goBtn.addEventListener('pointerup', startEngine);
 requestAnimationFrame(tick);
 </script>
 </body>
