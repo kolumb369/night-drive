@@ -3,211 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Night Drive — Real POV</title>
+<title>Night Drive</title>
 <style>
-  * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
-  html, body { width:100%; height:100%; overflow:hidden; background:#030406; color:#ece7dc; font-family:system-ui,sans-serif; }
-  #stage { position:fixed; inset:0; overflow:hidden; background:#030406; }
-  .scene {
-    position:fixed; inset:-4%; width:108%; height:108%;
-    object-fit:cover; object-position:center;
-    opacity:0; transition:opacity .28s ease; pointer-events:none;
-    will-change:transform,opacity,filter;
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#000; }
+  #pic { width:100%; height:100%; object-fit:cover; display:block; }
+  #btns {
+    position:fixed; bottom:18px; left:18px; right:18px;
+    display:flex; justify-content:space-between; gap:12px;
   }
-  .scene.active { opacity:1; }
-  #rain { position:fixed; inset:0; z-index:6; pointer-events:none; opacity:.45; }
-  #brakeGlow {
-    position:fixed; inset:0; z-index:7; pointer-events:none; opacity:0;
-    background:radial-gradient(circle at 50% 85%, rgba(255,42,32,.26), transparent 62%);
-    transition:opacity .12s ease;
+  button {
+    padding:16px 20px; border-radius:12px;
+    border:1px solid rgba(255,255,255,.35);
+    background:rgba(0,0,0,.55); color:#fff;
+    font-size:16px; font-weight:700; touch-action:none;
   }
-  #hud { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
-  .pill { background:rgba(6,8,12,.72); border:1px solid rgba(236,231,220,.24); border-radius:8px; padding:5px 9px; font-size:12px; font-weight:800; backdrop-filter:blur(6px); }
-  .amber { color:#ff9642; border-color:rgba(255,150,66,.55); }
-  .cyan { color:#7cc6ff; border-color:rgba(124,198,255,.55); }
-  #controls { position:fixed; bottom:14px; left:14px; right:14px; z-index:25; display:flex; justify-content:space-between; align-items:flex-end; }
-  .row { display:flex; gap:10px; }
-  button.ctrl { min-width:64px; height:60px; border-radius:15px; background:rgba(7,10,15,.78); border:1.5px solid rgba(236,231,220,.34); color:#ece7dc; font-size:15px; font-weight:900; touch-action:none; cursor:pointer; }
-  button.ctrl.on { background:rgba(255,122,26,.3); border-color:#ff9642; transform:scale(.95); }
-  #gas { width:82px; border-color:#69beff; color:#a5d8ff; }
-  #brake { width:80px; border-color:#ff5449; color:#ff9b94; }
-  #start { position:fixed; inset:0; z-index:40; background:rgba(3,4,6,.94); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
-  #go { background:#ff7a1a; color:#05070a; border:none; border-radius:12px; padding:14px 32px; font-size:16px; font-weight:900; cursor:pointer; }
 </style>
 </head>
 <body>
-<div id="stage">
-  <img id="img-straight" class="scene active" src="./assets/straight.jpg" alt="straight">
-  <img id="img-left"     class="scene"        src="./assets/left.jpg"     alt="left">
-  <img id="img-right"    class="scene"        src="./assets/right.jpg"    alt="right">
-  <img id="img-fog"      class="scene"        src="./assets/fog.jpg"      alt="fog">
-  <img id="img-oncoming" class="scene"        src="./assets/oncoming.jpg" alt="oncoming">
-  <img id="img-hazard"   class="scene"        src="./assets/hazard.jpg"   alt="hazard">
-</div>
-<canvas id="rain"></canvas>
-<div id="brakeGlow"></div>
-<div id="hud">
-  <div class="pill amber" id="h-spd">0 км/год · G1 · 900 rpm</div>
-  <div class="pill cyan"  id="h-scene">Сцена: straight · 0.00 км</div>
-  <div class="pill"       id="h-hp">HP 100% · Гальмо 0м</div>
-</div>
-<div id="controls">
-  <div class="row">
-    <button class="ctrl" id="left">◀</button>
-    <button class="ctrl" id="right">▶</button>
+<img id="pic" src="./assets/straight.jpg" alt="">
+<div id="btns">
+  <div style="display:flex;gap:10px;">
+    <button id="l">◀</button>
+    <button id="r">▶</button>
   </div>
-  <div class="row">
-    <button class="ctrl" id="gearBtn">AUTO</button>
-    <button class="ctrl" id="brake">ГАЛЬМО</button>
-    <button class="ctrl" id="gas">ГАЗ</button>
+  <div style="display:flex;gap:10px;">
+    <button id="b">ГАЛЬМО</button>
+    <button id="g">ГАЗ</button>
   </div>
-</div>
-<div id="start">
-  <h1>NIGHT DRIVE — REAL POV</h1>
-  <p style="max-width:440px;font-size:14px;opacity:.85;">Живі кадри з кабіни (<code>straight</code>, <code>left</code>, <code>right</code>, <code>fog</code>, <code>oncoming</code>, <code>hazard</code>) з динамікою руху, дощем і звуком двигуна.</p>
-  <button id="go">ЗАВЕСТИ</button>
 </div>
 <script>
-const imgs = {
-  straight: document.getElementById('img-straight'),
-  left:     document.getElementById('img-left'),
-  right:    document.getElementById('img-right'),
-  fog:      document.getElementById('img-fog'),
-  oncoming: document.getElementById('img-oncoming'),
-  hazard:   document.getElementById('img-hazard'),
-};
-
-const rain = document.getElementById('rain');
-const rctx = rain.getContext('2d');
-let drops = [];
-function resizeRain() {
-  rain.width = innerWidth; rain.height = innerHeight;
-  drops = Array.from({length:120}, () => ({
-    x:Math.random()*innerWidth, y:Math.random()*innerHeight,
-    len:10+Math.random()*16, sp:480+Math.random()*380
-  }));
-}
-resizeRain(); addEventListener('resize', resizeRain);
-
-let ac, osc, gain;
-function initAudio() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!ac) {
-      ac = new Ctx();
-      osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 46;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
-      gain = ac.createGain(); gain.gain.value = 0.0001;
-      osc.connect(lp); lp.connect(gain); gain.connect(ac.destination); osc.start();
-    }
-    if (ac.state === 'suspended') ac.resume().catch(() => {});
-  } catch (_) {}
-}
-
-const inp = { left:false, right:false, gas:false, brake:false };
-let manualGear = 0;
-function bind(id, k) {
+const pic = document.getElementById('pic');
+const setImg = name => { pic.src = `./assets/${name}.jpg`; };
+const hold = (id, downImg, upImg) => {
   const el = document.getElementById(id);
-  const on = e => { e.preventDefault(); inp[k]=true; el.classList.add('on'); };
-  const off = e => { e.preventDefault(); inp[k]=false; el.classList.remove('on'); };
-  el.addEventListener('pointerdown', on);
-  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, off));
-}
-['left','right','gas','brake'].forEach(k => bind(k, k));
-document.getElementById('gearBtn').onclick = () => {
-  manualGear = (manualGear + 1) % 6;
-  document.getElementById('gearBtn').textContent = manualGear === 0 ? 'AUTO' : `G${manualGear}`;
+  const down = e => { e.preventDefault(); setImg(downImg); };
+  const up   = e => { e.preventDefault(); setImg(upImg); };
+  el.addEventListener('pointerdown', down);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, up));
 };
-
-const st = { running:false, v:0, gear:1, rpm:900, steer:0, dist:0, hp:100, scene:'straight', eventTimer:0, fogMode:false };
-const G_MAX = [0, 14, 24, 35, 46, 60];
-
-function setScene(name) {
-  if (st.scene === name) return;
-  st.scene = name;
-  for (const [k, el] of Object.entries(imgs)) el.classList.toggle('active', k === name);
-}
-
-let prev = performance.now();
-function tick(now) {
-  const dt = Math.min(0.05, (now - prev)/1000); prev = now;
-
-  if (st.running) {
-    if (manualGear === 0) {
-      st.gear = 1;
-      for (let g = 1; g < G_MAX.length; g++) if (st.v > G_MAX[g-1]*0.78) st.gear = g;
-    } else st.gear = manualGear;
-
-    const ratio = Math.min(1.2, st.v / Math.max(1, G_MAX[st.gear]));
-    st.rpm = Math.round(920 + (inp.gas ? 5300 : 1000)*Math.min(1, ratio));
-    const acc = inp.gas ? (14 - st.gear*1.15)*(ratio > 1.05 ? 0.25 : 1) : 0;
-    const brk = inp.brake ? 23 : 0;
-    const drag = 0.0033*st.v*st.v + 0.26*st.v;
-    st.v = Math.max(0, Math.min(62, st.v + (acc - brk - drag)*dt));
-
-    const targetSteer = (inp.right?1:0) - (inp.left?1:0);
-    st.steer += (targetSteer - st.steer)*Math.min(1, dt*8);
-    st.dist += st.v*dt;
-
-    if (st.eventTimer > 0) {
-      st.eventTimer -= dt;
-    } else if (st.v > 8 && Math.random() < dt*0.18) {
-      const ev = Math.random() < 0.55 ? 'oncoming' : 'hazard';
-      setScene(ev);
-      st.eventTimer = 2.4;
-      if (ev === 'hazard' && inp.gas && !inp.brake) st.hp = Math.max(0, st.hp - 14);
-    } else if (st.steer < -0.35) {
-      setScene('left');
-    } else if (st.steer > 0.35) {
-      setScene('right');
-    } else if (Math.sin(st.dist * 0.0045) > 0.78) {
-      setScene('fog');
-    } else {
-      setScene('straight');
-    }
-
-    if (ac && gain) {
-      osc.frequency.setTargetAtTime(38 + (st.rpm/6500)*150, ac.currentTime, 0.05);
-      gain.gain.setTargetAtTime(0.03 + (inp.gas ? 0.055 : 0.01), ac.currentTime, 0.08);
-    }
-  }
-
-  const shakeY = Math.sin(now*0.032) * (st.v/62) * 5;
-  const panX = -st.steer * 26;
-  const zoom = 1.03 + (st.v/62)*0.06;
-  const activeEl = imgs[st.scene];
-  activeEl.style.transform = `translate3d(${panX}px, ${shakeY}px, 0) scale(${zoom})`;
-  activeEl.style.filter = inp.brake && st.v > 2 ? 'brightness(0.88) contrast(1.08)' : 'none';
-  document.getElementById('brakeGlow').style.opacity = (inp.brake && st.v > 2) ? '1' : '0';
-
-  rctx.clearRect(0,0,rain.width,rain.height);
-  rctx.strokeStyle = 'rgba(205,225,245,.34)'; rctx.lineWidth = 1.1;
-  for (const d of drops) {
-    d.y += (d.sp + st.v*12)*dt; d.x += (-st.steer*35 - 42)*dt;
-    if (d.y > rain.height) { d.y = -15; d.x = Math.random()*rain.width; }
-    rctx.beginPath(); rctx.moveTo(d.x, d.y); rctx.lineTo(d.x-5, d.y+d.len); rctx.stroke();
-  }
-
-  const kmh = Math.round(st.v*3.6);
-  const stopM = (st.v*st.v)/(2*23);
-  document.getElementById('h-spd').textContent = `${kmh} км/год · G${st.gear} · ${st.rpm} rpm`;
-  document.getElementById('h-scene').textContent = `Сцена: ${st.scene} · ${(st.dist/1000).toFixed(2)} км`;
-  document.getElementById('h-hp').textContent = `HP ${Math.round(st.hp)}% · Гальмо ${stopM.toFixed(0)}м`;
-
-  requestAnimationFrame(tick);
-}
-const goBtn = document.getElementById('go');
-function startEngine(e) {
-  if (e) e.preventDefault();
-  initAudio();
-  st.running = true;
-  const startEl = document.getElementById('start');
-  if (startEl) startEl.style.display = 'none';
-}
-goBtn.addEventListener('click', startEngine);
-goBtn.addEventListener('pointerup', startEngine);
-requestAnimationFrame(tick);
+hold('l', 'left', 'straight');
+hold('r', 'right', 'straight');
+hold('g', 'straight', 'fog');
+hold('b', 'hazard', 'oncoming');
 </script>
 </body>
 </html>
