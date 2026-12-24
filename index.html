@@ -5,23 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Night Drive</title>
 <style>
-  * { box-sizing:border-box; margin:0; padding:0; }
-  html, body { width:100%; height:100%; overflow:hidden; background:#000; }
-  #pic { width:100%; height:100%; object-fit:cover; display:block; }
+  * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#000; color:#fff; font-family:system-ui,sans-serif; }
+  #stage { position:fixed; inset:0; overflow:hidden; }
+  #pic {
+    width:100%; height:100%; object-fit:cover; display:block;
+    transform-origin:50% 62%; will-change:transform,filter;
+  }
+  #hud {
+    position:fixed; top:12px; left:12px; z-index:10;
+    font-size:12px; font-weight:700; letter-spacing:.02em;
+    padding:6px 10px; border-radius:8px;
+    background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.18);
+    pointer-events:none;
+  }
   #btns {
-    position:fixed; bottom:18px; left:18px; right:18px;
+    position:fixed; bottom:18px; left:18px; right:18px; z-index:10;
     display:flex; justify-content:space-between; gap:12px;
   }
   button {
     padding:16px 20px; border-radius:12px;
     border:1px solid rgba(255,255,255,.35);
     background:rgba(0,0,0,.55); color:#fff;
-    font-size:16px; font-weight:700; touch-action:none;
+    font-size:16px; font-weight:700; touch-action:none; cursor:pointer;
   }
+  button.on { background:rgba(255,130,30,.35); border-color:#ff9b42; }
 </style>
 </head>
 <body>
-<img id="pic" src="./assets/straight.jpg" alt="">
+<div id="stage"><img id="pic" src="./assets/straight.jpg" alt=""></div>
+<div id="hud">0 км/год · G1 · lat 0.0 · гальмо 0м</div>
 <div id="btns">
   <div style="display:flex;gap:10px;">
     <button id="l">◀</button>
@@ -34,18 +47,115 @@
 </div>
 <script>
 const pic = document.getElementById('pic');
-const setImg = name => { pic.src = `./assets/${name}.jpg`; };
-const hold = (id, downImg, upImg) => {
-  const el = document.getElementById(id);
-  const down = e => { e.preventDefault(); setImg(downImg); };
-  const up   = e => { e.preventDefault(); setImg(upImg); };
-  el.addEventListener('pointerdown', down);
-  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, up));
+const hud = document.getElementById('hud');
+const SRC = {
+  straight: './assets/straight.jpg',
+  left:     './assets/left.jpg',
+  right:    './assets/right.jpg',
+  fog:      './assets/fog.jpg',
+  oncoming: './assets/oncoming.jpg',
+  hazard:   './assets/hazard.jpg',
 };
-hold('l', 'left', 'straight');
-hold('r', 'right', 'straight');
-hold('g', 'straight', 'fog');
-hold('b', 'hazard', 'oncoming');
+let curScene = 'straight';
+function setScene(name) {
+  if (curScene === name) return;
+  curScene = name;
+  pic.src = SRC[name];
+}
+
+const inp = { l:false, r:false, g:false, b:false };
+for (const id of ['l','r','g','b']) {
+  const el = document.getElementById(id);
+  const on  = e => { e.preventDefault(); inp[id] = true;  el.classList.add('on'); };
+  const off = e => { e.preventDefault(); inp[id] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, off));
+}
+
+const G_MAX = [0, 14, 24, 35, 47, 62]; // м/с
+const phys = {
+  v: 0,          // м/с
+  gear: 1,
+  steer: 0,      // -1..1
+  latV: 0,       // бокова інерція
+  pitch: 0,      // клювок/присідання
+  roll: 0,       // крен
+  dist: 0,
+  event: null,   // 'oncoming' | 'hazard' | null
+  eventTimer: 0,
+  eventCooldown: 4,
+};
+
+let last = performance.now();
+function step(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  // Передачі та тяга
+  phys.gear = 1;
+  for (let g = 1; g < G_MAX.length; g++) {
+    if (phys.v > G_MAX[g - 1] * 0.78) phys.gear = g;
+  }
+  const ratio = phys.v / Math.max(1, G_MAX[phys.gear]);
+  const throttle = inp.g ? (13.5 - phys.gear * 1.1) * (ratio > 1.05 ? 0.25 : 1) : 0;
+  const brakeDecel = inp.b ? 24 : 0;
+  const drag = 0.0034 * phys.v * phys.v + 0.32 * phys.v; // кочення + аеродинаміка
+  const prevV = phys.v;
+  phys.v = Math.max(0, Math.min(64, phys.v + (throttle - brakeDecel - drag) * dt));
+  const accel = (phys.v - prevV) / Math.max(0.001, dt);
+
+  // Кермо з інерцією та боковим зносом
+  const steerCmd = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+  const steerRate = steerCmd !== 0 ? 5.2 : 3.6;
+  phys.steer += (steerCmd - phys.steer) * Math.min(1, dt * steerRate);
+
+  const speedFactor = Math.min(1, phys.v / 12);
+  const targetLatV = phys.steer * 4.2 * speedFactor;
+  const grip = inp.b ? 2.4 : 4.2; // під гальмом менше бокового тримання
+  phys.latV += (targetLatV - phys.latV) * Math.min(1, dt * grip);
+  phys.dist += phys.v * dt;
+
+  // Події траси з таймером і перезарядкою (без миготіння)
+  phys.eventCooldown = Math.max(0, phys.eventCooldown - dt);
+  if (phys.eventTimer > 0) {
+    phys.eventTimer -= dt;
+    if (phys.eventTimer <= 0) phys.event = null;
+  } else if (phys.v > 14 && phys.eventCooldown <= 0 && Math.random() < dt * 0.14) {
+    phys.event = Math.random() < 0.6 ? 'oncoming' : 'hazard';
+    phys.eventTimer = 2.2;
+    phys.eventCooldown = 8;
+  }
+
+  // Вибір кадру за фізичним станом
+  let next = 'straight';
+  if (phys.event === 'hazard' && (inp.b || phys.v > 22)) next = 'hazard';
+  else if (phys.event === 'oncoming') next = 'oncoming';
+  else if (phys.latV < -0.95) next = 'left';
+  else if (phys.latV > 0.95) next = 'right';
+  else if (Math.sin(phys.dist * 0.005) > 0.78 && phys.v > 6) next = 'fog';
+  setScene(next);
+
+  // Фізичний відгук камери (клювок при гальмуванні, крен у повороті, мікро-вібрація)
+  const targetPitch = Math.max(-1, Math.min(1, accel / 14));
+  phys.pitch += (targetPitch - phys.pitch) * Math.min(1, dt * 9);
+  phys.roll += (-phys.latV * 0.65 - phys.roll) * Math.min(1, dt * 7);
+
+  const vib = (phys.v / 64) * Math.sin(now * 0.045) * 3.2;
+  const tx = -phys.latV * 14;
+  const ty = -phys.pitch * 12 + vib;
+  const scale = 1.05 + (phys.v / 64) * 0.06 - phys.pitch * 0.025;
+  pic.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${phys.roll.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+
+  const brakeTint = inp.b && phys.v > 1 ? 'brightness(0.86) saturate(1.25)' : 'none';
+  pic.style.filter = curScene === 'hazard' && inp.b ? 'contrast(1.12) saturate(1.3)' : brakeTint;
+
+  const kmh = Math.round(phys.v * 3.6);
+  const stopDist = (phys.v * phys.v) / (2 * 24);
+  hud.textContent = `${kmh} км/год · G${phys.gear} · lat ${phys.latV.toFixed(1)} · гальмо ${stopDist.toFixed(0)}м`;
+
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
 </script>
 </body>
 </html>
